@@ -147,6 +147,8 @@ async function listRestaurants(req, res, next) {
       status: r.status,
       suspensionReason: r.suspensionReason,
       onboardingCompleted: r.onboardingCompleted,
+      androidApkUrl: r.androidApkUrl || '',
+      appDisplayName: r.appDisplayName || '',
       createdAt: r.createdAt,
       subscription: subMap.get(String(r._id)) || null,
       usage: {
@@ -289,6 +291,7 @@ async function upsertPlan(req, res, next) {
         reports: body.modules?.reports !== false,
         exports: body.modules?.exports !== false,
         multiStaff: body.modules?.multiStaff !== false,
+        mobileApp: Boolean(body.modules?.mobileApp),
       },
       isHighlighted: Boolean(body.isHighlighted),
       isActive: body.isActive !== false,
@@ -367,6 +370,38 @@ async function listActivity(req, res, next) {
   }
 }
 
+async function updateRestaurantApk(req, res, next) {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid restaurant ID.' });
+    }
+    const androidApkUrl = sanitizeString(req.body.androidApkUrl, 500);
+    const appDisplayName = sanitizeString(req.body.appDisplayName, 40);
+    const restaurant = await Restaurant.findByIdAndUpdate(
+      req.params.id,
+      { androidApkUrl, ...(appDisplayName ? { appDisplayName } : {}) },
+      { new: true }
+    );
+    if (!restaurant) {
+      return res.status(404).json({ success: false, message: 'Restaurant not found.' });
+    }
+    await logAudit({
+      restaurantId: restaurant._id,
+      actorType: 'super_admin',
+      actorId: req.superAdmin._id,
+      actorName: req.superAdmin.name,
+      action: 'RESTAURANT_APK_UPDATED',
+      entity: 'Restaurant',
+      entityId: restaurant._id,
+      details: { hasApk: Boolean(androidApkUrl) },
+      ipAddress: req.ip,
+    });
+    return res.json({ success: true, message: 'Branded APK link saved.', data: restaurant });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   login,
   me,
@@ -374,6 +409,7 @@ module.exports = {
   listRestaurants,
   updateRestaurantStatus,
   assignRestaurantPlan,
+  updateRestaurantApk,
   listPlans,
   upsertPlan,
   listSupportRequests,

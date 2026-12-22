@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Search, ShieldAlert, CheckCircle2, Layers } from 'lucide-react';
+import { Search, ShieldAlert, CheckCircle2, Layers, Smartphone } from 'lucide-react';
 import superAdminApi from '../../services/superAdminApi';
 import { useToast } from '../../context/ToastContext';
 import StatusBadge from '../../components/common/StatusBadge';
@@ -13,6 +13,8 @@ function SuperAdminRestaurantsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [assignModal, setAssignModal] = useState(null);
   const [assignForm, setAssignForm] = useState({ planCode: 'growth', billingCycle: 'monthly', status: 'active', durationDays: 30 });
+  const [apkModal, setApkModal] = useState(null);
+  const [apkForm, setApkForm] = useState({ appDisplayName: '', androidApkUrl: '' });
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -52,6 +54,18 @@ function SuperAdminRestaurantsPage() {
       load();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to assign plan.');
+    }
+  }
+
+  async function handleSaveApk(e) {
+    e.preventDefault();
+    try {
+      await superAdminApi.patch(`/restaurants/${apkModal._id}/apk`, apkForm);
+      toast.success('Android APK link saved for restaurant.');
+      setApkModal(null);
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save APK URL.');
     }
   }
 
@@ -103,6 +117,17 @@ function SuperAdminRestaurantsPage() {
                   <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setApkModal(r);
+                          setApkForm({ appDisplayName: r.appDisplayName || r.name, androidApkUrl: r.androidApkUrl || '' });
+                        }}
+                        className="sd-btn-secondary !py-1.5 !px-2.5 !text-xs"
+                        title="Set Branded Android APK URL"
+                      >
+                        <Smartphone className="w-3.5 h-3.5" /> APK
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -163,6 +188,21 @@ function SuperAdminRestaurantsPage() {
             </div>
           </div>
           <button type="submit" className="sd-btn-primary w-full">Update Subscription</button>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(apkModal)} onClose={() => setApkModal(null)} title={`Branded Android APK — ${apkModal?.name || ''}`} size="sm">
+        <form onSubmit={handleSaveApk} className="space-y-4">
+          <div>
+            <label className="sd-label">App Name on Phone</label>
+            <input className="sd-input" maxLength={40} value={apkForm.appDisplayName} onChange={(e) => setApkForm({ ...apkForm, appDisplayName: e.target.value })} />
+          </div>
+          <div>
+            <label className="sd-label">Direct APK Download URL (.apk)</label>
+            <input className="sd-input" placeholder="https://.../my-restaurant.apk" value={apkForm.androidApkUrl} onChange={(e) => setApkForm({ ...apkForm, androidApkUrl: e.target.value })} />
+            <p className="text-[11px] text-slate-400 mt-1">Leave blank to show the Request APK form instead.</p>
+          </div>
+          <button type="submit" className="sd-btn-primary w-full">Save APK Link</button>
         </form>
       </Modal>
     </div>

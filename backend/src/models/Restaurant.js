@@ -46,6 +46,8 @@ const restaurantSchema = new mongoose.Schema(
     initialTableCount: { type: Number, default: 0, min: 0, max: 200 },
     billingPreferences: { type: billingPrefsSchema, default: () => ({}) },
     qrCodeToken: { type: String, required: true, unique: true, index: true },
+    androidApkUrl: { type: String, default: '', trim: true },
+    appDisplayName: { type: String, default: '', trim: true, maxlength: 40 },
     onboardingCompleted: { type: Boolean, default: false },
     status: {
       type: String,

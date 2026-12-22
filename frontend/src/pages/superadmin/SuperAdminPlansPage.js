@@ -155,14 +155,14 @@ function SuperAdminPlansPage() {
             <textarea rows={4} className="sd-input" value={form.featuresText} onChange={(e) => setForm({ ...form, featuresText: e.target.value })} />
           </div>
           <div className="flex flex-wrap gap-4 text-xs text-slate-300">
-            {['pos', 'qrMenu', 'kds', 'reports', 'exports'].map((mod) => (
+            {['pos', 'qrMenu', 'kds', 'reports', 'exports', 'mobileApp'].map((mod) => (
               <label key={mod} className="flex items-center gap-1.5 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={Boolean(form.modules[mod])}
                   onChange={(e) => setForm({ ...form, modules: { ...form.modules, [mod]: e.target.checked } })}
                 />
-                {mod}
+                {mod === 'mobileApp' ? 'mobileApp (Install App / APK)' : mod}
               </label>
             ))}
           </div>

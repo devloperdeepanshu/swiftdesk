@@ -211,4 +211,71 @@ async function updateSettings(req, res, next) {
   }
 }
 
-module.exports = { getProfile, completeOnboarding, updateSettings };
+async function getMobileAppStatus(req, res) {
+  const r = req.restaurant;
+  const sub = req.subscription;
+  const unlocked = Boolean(sub?.modulesSnapshot?.mobileApp);
+  const apiBase = `${req.protocol}://${req.get('host')}`;
+  return res.json({
+    success: true,
+    data: {
+      unlocked,
+      planName: sub?.planName || 'Starter',
+      appName: r.appDisplayName || r.name,
+      logo: r.logo || '',
+      androidApkUrl: r.androidApkUrl || process.env.CAPACITOR_APK_URL || '',
+      manifestUrl: `${apiBase}/api/public/app-manifest/${r.qrCodeToken}`,
+    },
+  });
+}
+
+async function requestBrandedApk(req, res, next) {
+  try {
+    if (!req.subscription?.modulesSnapshot?.mobileApp) {
+      return res.status(403).json({
+        success: false,
+        code: 'MODULE_LOCKED',
+        message: 'Upgrade to the Growth or Pro plan to unlock your branded phone app & Android APK.',
+      });
+    }
+    const SupportRequest = require('../models/SupportRequest');
+    const r = req.restaurant;
+    const appName = sanitizeString(req.body.appName || r.appDisplayName || r.name, 40);
+    if (appName && appName !== r.appDisplayName) {
+      r.appDisplayName = appName;
+      await r.save();
+    }
+
+    const ticket = await SupportRequest.create({
+      restaurantId: r._id,
+      name: req.user.name,
+      email: req.user.email,
+      phone: r.phone || req.user.phone || '',
+      businessName: r.name,
+      subject: `Branded Android APK Request — ${appName}`,
+      message: `Restaurant "${r.name}" (${req.subscription.planName} plan) requested a branded Capacitor Android APK.\nApp Name: ${appName}\nLogo URL: ${r.logo || 'Not uploaded yet (use default SwiftDesk icon)'}\nNotes: ${sanitizeString(req.body.notes, 400) || 'None'}`,
+    });
+
+    await logAudit({
+      restaurantId: r._id,
+      actorType: 'user',
+      actorId: req.user._id,
+      actorName: req.user.name,
+      action: 'APK_BUILD_REQUESTED',
+      entity: 'SupportRequest',
+      entityId: ticket._id,
+      details: { appName },
+      ipAddress: req.ip,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Branded APK request sent! Once built with your logo, the Download APK button will appear right here.',
+      data: ticket,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { getProfile, completeOnboarding, updateSettings, getMobileAppStatus, requestBrandedApk };

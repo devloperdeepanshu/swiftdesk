@@ -13,6 +13,7 @@ import {
   Banknote,
   Smartphone,
   Wallet,
+  Crown,
 } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -22,7 +23,8 @@ import EmptyState from '../../components/common/EmptyState';
 import { formatMoney, formatTimeAgo, getOrderTypeLabel } from '../../utils/format';
 
 function DashboardPage() {
-  const { restaurant, user } = useAuth();
+  const { restaurant, user, subscription } = useAuth();
+  const appUnlocked = Boolean(subscription?.modulesSnapshot?.mobileApp);
   const { socket } = useSocket();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -169,6 +171,44 @@ function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Install Your App Now Banner (Growth / Pro unlocked, Starter upgrade prompt) */}
+      {(user?.role === 'owner' || user?.role === 'manager') && (
+        <div
+          className={`rounded-3xl border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm ${
+            appUnlocked
+              ? 'bg-gradient-to-r from-indigo-50 via-blue-50 to-sky-50 border-blue-200'
+              : 'bg-amber-50/70 border-amber-200'
+          }`}
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
+                appUnlocked ? 'bg-blue-600 text-white sd-keep-white' : 'bg-amber-500 text-white sd-keep-white'
+              }`}
+            >
+              {appUnlocked ? <Smartphone className="w-6 h-6" /> : <Crown className="w-6 h-6" />}
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-extrabold text-slate-900">
+                {appUnlocked ? 'Install Your App Now' : 'Unlock Your Branded Phone App'}
+              </h2>
+              <p className="text-xs text-slate-600 mt-0.5">
+                {appUnlocked
+                  ? 'No Play Store needed — install with your own restaurant logo and manage all orders from your phone.'
+                  : 'Upgrade to Growth (Mid Plan) or Pro to install your own branded phone app & Android APK.'}
+              </p>
+            </div>
+          </div>
+          <Link
+            to={appUnlocked ? '/app/mobile-app' : '/app/subscription'}
+            className="sd-btn-primary shrink-0 !px-5 !py-2.5 !text-xs"
+          >
+            <Smartphone className="w-4 h-4" />
+            {appUnlocked ? 'Install App / APK' : 'Upgrade Plan'}
+          </Link>
+        </div>
+      )}
 
       {/* Today's Payment Method Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

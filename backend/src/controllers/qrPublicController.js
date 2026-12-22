@@ -220,4 +220,45 @@ async function trackPublicOrder(req, res, next) {
   }
 }
 
-module.exports = { getPublicMenu, placePublicOrder, trackPublicOrder };
+async function getBrandedAppManifest(req, res, next) {
+  try {
+    const token = String(req.params.qrToken || '').trim();
+    const restaurant = await Restaurant.findOne({ qrCodeToken: token, status: 'active' }).lean();
+    if (!restaurant) {
+      return res.status(404).json({ success: false, message: 'Restaurant not found.' });
+    }
+
+    const appName = restaurant.appDisplayName || restaurant.name;
+    const shortName = appName.slice(0, 14);
+    const clientUrl = (process.env.CLIENT_URL || 'https://swiftdesk-oxa9.onrender.com').replace(/\/+$/, '');
+    const apiBase = `${req.protocol}://${req.get('host')}`;
+    const rawLogo = restaurant.logo || '';
+    const iconUrl = rawLogo
+      ? rawLogo.startsWith('http') || rawLogo.startsWith('data:')
+        ? rawLogo
+        : `${apiBase}${rawLogo.startsWith('/') ? '' : '/'}${rawLogo}`
+      : `${clientUrl}/brand/swiftdesk-app-icon.png`;
+
+    res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    return res.json({
+      id: `${clientUrl}/app/dashboard?r=${restaurant.slug}`,
+      name: `${appName} — Powered by SwiftDesk`,
+      short_name: shortName,
+      description: `Manage orders, billing, tables, kitchen and reports for ${appName} right from your phone.`,
+      start_url: `${clientUrl}/app/dashboard`,
+      scope: `${clientUrl}/`,
+      display: 'standalone',
+      orientation: 'portrait-primary',
+      theme_color: '#2563EB',
+      background_color: '#FFFBF5',
+      icons: [
+        { src: iconUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+        { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+      ],
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { getPublicMenu, placePublicOrder, trackPublicOrder, getBrandedAppManifest };

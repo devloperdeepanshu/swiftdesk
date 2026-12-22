@@ -29,6 +29,7 @@ import KdsPage from './pages/app/KdsPage';
 import StaffPage from './pages/app/StaffPage';
 import ReportsPage from './pages/app/ReportsPage';
 import SubscriptionPage from './pages/app/SubscriptionPage';
+import MobileAppPage from './pages/app/MobileAppPage';
 import NotificationsPage from './pages/app/NotificationsPage';
 import SettingsPage from './pages/app/SettingsPage';
 
@@ -137,6 +138,14 @@ function App() {
                   element={
                     <ProtectedRoute roles={['owner']}>
                       <AppLayout><SubscriptionPage /></AppLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/mobile-app"
+                  element={
+                    <ProtectedRoute roles={['owner', 'manager']}>
+                      <AppLayout><MobileAppPage /></AppLayout>
                     </ProtectedRoute>
                   }
                 />

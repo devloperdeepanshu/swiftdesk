@@ -22,6 +22,7 @@ const subscriptionPlanSchema = new mongoose.Schema(
       reports: { type: Boolean, default: true },
       exports: { type: Boolean, default: true },
       multiStaff: { type: Boolean, default: true },
+      mobileApp: { type: Boolean, default: false },
     },
     isHighlighted: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },

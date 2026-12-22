@@ -12,6 +12,7 @@ router.get('/overview', controller.getOverview);
 router.get('/restaurants', controller.listRestaurants);
 router.patch('/restaurants/:id/status', controller.updateRestaurantStatus);
 router.patch('/restaurants/:id/plan', controller.assignRestaurantPlan);
+router.patch('/restaurants/:id/apk', controller.updateRestaurantApk);
 router.get('/plans', controller.listPlans);
 router.post('/plans', controller.upsertPlan);
 router.get('/support', controller.listSupportRequests);
