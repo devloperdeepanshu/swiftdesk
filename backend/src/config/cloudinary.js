@@ -1,18 +1,40 @@
 const { v2: cloudinary } = require('cloudinary');
 const env = require('./env');
 
+function resolveCloudinaryCredentials() {
+  if (env.cloudinaryUrl && env.cloudinaryUrl.startsWith('cloudinary://')) {
+    try {
+      const parsed = new URL(env.cloudinaryUrl);
+      return {
+        cloud_name: parsed.hostname,
+        api_key: decodeURIComponent(parsed.username),
+        api_secret: decodeURIComponent(parsed.password),
+      };
+    } catch (err) {
+      // fall back to individual variables
+    }
+  }
+  return {
+    cloud_name: env.cloudinaryCloudName,
+    api_key: env.cloudinaryApiKey,
+    api_secret: env.cloudinaryApiSecret,
+  };
+}
+
 function isCloudinaryConfigured() {
-  return Boolean(env.cloudinaryCloudName && env.cloudinaryApiKey && env.cloudinaryApiSecret);
+  const c = resolveCloudinaryCredentials();
+  return Boolean(c.cloud_name && c.api_key && c.api_secret);
 }
 
 function getCloudinary() {
   if (!isCloudinaryConfigured()) {
     return null;
   }
+  const c = resolveCloudinaryCredentials();
   cloudinary.config({
-    cloud_name: env.cloudinaryCloudName,
-    api_key: env.cloudinaryApiKey,
-    api_secret: env.cloudinaryApiSecret,
+    cloud_name: c.cloud_name,
+    api_key: c.api_key,
+    api_secret: c.api_secret,
     secure: true,
   });
   return cloudinary;
@@ -42,7 +64,12 @@ function uploadBufferToCloudinary(buffer, { restaurantId, category = 'menu' }) {
         ],
       },
       (error, result) => {
-        if (error) return reject(error);
+        if (error) {
+          const wrapped = new Error(error.message || 'Cloudinary upload failed.');
+          wrapped.statusCode = error.http_code >= 400 && error.http_code < 600 ? error.http_code : 502;
+          wrapped.code = 'CLOUDINARY_UPLOAD_ERROR';
+          return reject(wrapped);
+        }
         resolve(result);
       }
     );

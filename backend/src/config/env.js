@@ -50,6 +50,7 @@ const env = {
   cloudinaryCloudName: (process.env.CLOUDINARY_CLOUD_NAME || '').trim(),
   cloudinaryApiKey: (process.env.CLOUDINARY_API_KEY || '').trim(),
   cloudinaryApiSecret: (process.env.CLOUDINARY_API_SECRET || '').trim(),
+  cloudinaryUrl: (process.env.CLOUDINARY_URL || '').trim(),
   superAdminEmail: process.env.SUPER_ADMIN_EMAIL || 'admin@swiftdesk.in',
   superAdminPassword: process.env.SUPER_ADMIN_PASSWORD || 'SwiftDeskAdmin@2026!',
   superAdminName: process.env.SUPER_ADMIN_NAME || 'SwiftDesk Platform Admin',
