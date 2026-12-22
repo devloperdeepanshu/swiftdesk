@@ -36,6 +36,7 @@
 }
 
 @layer components {
+  /* Dark sci-fi theme (Landing Page, Login, Super Admin) */
   .sd-card {
     @apply bg-navy-800/80 border border-subtle rounded-2xl backdrop-blur-sm;
   }
@@ -59,6 +60,157 @@
   }
   .sd-btn-ghost {
     @apply inline-flex items-center justify-center gap-2 rounded-xl hover:bg-white/5 text-slate-300 hover:text-white font-medium text-sm px-3 py-2 transition;
+  }
+
+  /* Warm, Cute & Friendly Light Theme (Restaurant Panel & Customer QR Ordering) */
+  .sd-light {
+    background: radial-gradient(circle at 8% 0%, rgba(254, 215, 170, 0.28), transparent 36%),
+      radial-gradient(circle at 92% 4%, rgba(186, 230, 253, 0.35), transparent 36%),
+      #fffbf5;
+    color: #1e293b;
+  }
+
+  .sd-light ::-webkit-scrollbar-track {
+    background: #f8f4ee;
+  }
+  .sd-light ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+  }
+  .sd-light ::-webkit-scrollbar-thumb:hover {
+    background: #60a5fa;
+  }
+
+  .sd-light .sd-card {
+    background-color: #ffffff;
+    border: 1px solid #f1e8dc;
+    border-radius: 1.5rem;
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+    backdrop-filter: none;
+    color: #1e293b;
+  }
+  .sd-light .sd-card-hover {
+    background-color: #ffffff;
+    border: 1px solid #f1e8dc;
+    border-radius: 1.5rem;
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+    transition: all 0.18s ease;
+    color: #1e293b;
+  }
+  .sd-light .sd-card-hover:hover {
+    border-color: #93c5fd;
+    box-shadow: 0 12px 28px rgba(37, 99, 235, 0.1);
+    transform: translateY(-1px);
+  }
+  .sd-light .sd-input {
+    background-color: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 0.9rem;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  }
+  .sd-light .sd-input::placeholder {
+    color: #94a3b8;
+  }
+  .sd-light .sd-input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  }
+  .sd-light .sd-label {
+    color: #475569;
+  }
+  .sd-light .sd-btn-primary {
+    border-radius: 0.95rem;
+    background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+    color: #ffffff;
+    box-shadow: 0 8px 18px rgba(37, 99, 235, 0.24);
+  }
+  .sd-light .sd-btn-primary:hover {
+    background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+  }
+  .sd-light .sd-btn-secondary {
+    border-radius: 0.95rem;
+    background-color: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    color: #1e293b;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  }
+  .sd-light .sd-btn-secondary:hover {
+    background-color: #f8fafc;
+    border-color: #cbd5e1;
+  }
+  .sd-light .sd-btn-danger {
+    border-radius: 0.95rem;
+    background-color: #fff1f2;
+    border: 1.5px solid #fecdd3;
+    color: #e11d48;
+  }
+  .sd-light .sd-btn-danger:hover {
+    background-color: #ffe4e6;
+  }
+  .sd-light .sd-btn-ghost {
+    color: #475569;
+  }
+  .sd-light .sd-btn-ghost:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+  }
+
+  /* Automatic readable text harmonization inside warm light workspace for legacy utility classes */
+  .sd-light h1,
+  .sd-light h2,
+  .sd-light h3,
+  .sd-light h4 {
+    color: #0f172a;
+  }
+  .sd-light .sd-surface-soft {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+  }
+  .sd-light .border-subtle {
+    border-color: #efe7dc !important;
+  }
+  .sd-light .divide-subtle\/60 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #f1ece4 !important;
+  }
+  .sd-light .bg-navy-900,
+  .sd-light .bg-navy-900\/90,
+  .sd-light .bg-navy-900\/80,
+  .sd-light .bg-navy-900\/70,
+  .sd-light .bg-navy-900\/60,
+  .sd-light .bg-navy-850,
+  .sd-light .bg-navy-800,
+  .sd-light .bg-navy-800\/80 {
+    background-color: #fff9f2;
+  }
+  .sd-light .text-slate-100,
+  .sd-light .text-slate-200 {
+    color: #1e293b;
+  }
+  .sd-light .text-slate-300 {
+    color: #334155;
+  }
+  .sd-light .text-slate-400 {
+    color: #64748b;
+  }
+  .sd-light .text-slate-500 {
+    color: #64748b;
+  }
+  .sd-light .text-brand-cyan {
+    color: #2563eb;
+  }
+  .sd-light .sd-card .text-white,
+  .sd-light td .text-white,
+  .sd-light label .text-white,
+  .sd-light strong.text-white {
+    color: #0f172a;
+  }
+  .sd-light button.sd-btn-primary,
+  .sd-light button.sd-btn-primary *,
+  .sd-light a.sd-btn-primary,
+  .sd-light a.sd-btn-primary *,
+  .sd-light .sd-keep-white,
+  .sd-light .sd-keep-white * {
+    color: #ffffff !important;
   }
 }
 

@@ -90,10 +90,10 @@ function OnboardingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-navy-950 px-4 py-10">
+    <div className="sd-light min-h-screen px-4 py-10">
       <div className="max-w-2xl mx-auto">
         <div className="flex justify-center mb-6">
-          <SwiftDeskLogo size="md" showTagline />
+          <SwiftDeskLogo size="md" showTagline theme="light" />
         </div>
 
         {/* Step Indicator */}

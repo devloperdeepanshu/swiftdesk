@@ -1,15 +1,33 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 
 function EmptyState({ icon: Icon, title, description, action }) {
+  const { pathname } = useLocation();
+  const isLight = /^\/(app|m|track)(\/|$)/.test(pathname);
+
   return (
-    <div className="flex flex-col items-center justify-center text-center py-12 px-6 rounded-2xl border border-dashed border-navy-600/80 bg-navy-900/40">
+    <div
+      className={`flex flex-col items-center justify-center text-center py-12 px-6 rounded-3xl border border-dashed ${
+        isLight
+          ? 'border-orange-200 bg-white/80'
+          : 'border-navy-600/80 bg-navy-900/40'
+      }`}
+    >
       {Icon && (
-        <div className="w-12 h-12 rounded-2xl bg-brand-blue/10 border border-brand-blue/25 flex items-center justify-center mb-3.5 text-brand-cyan">
-          <Icon className="w-6 h-6" />
+        <div
+          className={`w-14 h-14 rounded-2xl border flex items-center justify-center mb-3.5 ${
+            isLight
+              ? 'bg-blue-50 border-blue-100 text-blue-600'
+              : 'bg-brand-blue/10 border-brand-blue/25 text-brand-cyan'
+          }`}
+        >
+          <Icon className="w-7 h-7" />
         </div>
       )}
-      <h4 className="text-base font-semibold text-white">{title}</h4>
-      {description && <p className="text-sm text-slate-400 mt-1 max-w-md">{description}</p>}
+      <h4 className={`text-base font-extrabold ${isLight ? 'text-slate-900' : 'text-white'}`}>{title}</h4>
+      {description && (
+        <p className={`text-sm mt-1 max-w-md ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>{description}</p>
+      )}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

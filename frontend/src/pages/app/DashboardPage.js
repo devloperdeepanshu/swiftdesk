@@ -4,18 +4,19 @@ import {
   IndianRupee,
   ShoppingBag,
   Clock,
-  CheckCircle2,
   Grid3X3,
   CreditCard,
-  UtensilsCrossed,
+  ChefHat,
+  QrCode,
   Flame,
   ArrowRight,
-  Activity,
+  Banknote,
+  Smartphone,
+  Wallet,
 } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
-import StatCard from '../../components/common/StatCard';
 import StatusBadge from '../../components/common/StatusBadge';
 import EmptyState from '../../components/common/EmptyState';
 import { formatMoney, formatTimeAgo, getOrderTypeLabel } from '../../utils/format';
@@ -32,7 +33,7 @@ function DashboardPage() {
       const res = await api.get('/dashboard/overview');
       if (res.data?.success) setData(res.data.data);
     } catch (err) {
-      // handled cleanly below
+      // handled cleanly
     } finally {
       setLoading(false);
     }
@@ -57,9 +58,9 @@ function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 animate-pulse">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="sd-card h-28" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 animate-pulse">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="bg-white rounded-3xl h-32 border border-orange-100" />
         ))}
       </div>
     );
@@ -78,111 +79,162 @@ function DashboardPage() {
   const salesSummary = data?.salesSummary || [];
   const popularItems = data?.popularItems || [];
   const recentOrders = data?.recentOrders || [];
-  const recentActivity = data?.recentActivity || [];
   const maxDaySales = Math.max(1, ...salesSummary.map((d) => d.sales || 0));
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Friendly Welcome Banner */}
+      <div className="rounded-3xl bg-gradient-to-r from-blue-600 via-blue-500 to-sky-500 p-6 sm:p-7 text-white shadow-[0_14px_34px_rgba(37,99,235,0.25)] flex flex-col lg:flex-row lg:items-center justify-between gap-5 sd-keep-white">
         <div>
-          <h1 className="text-2xl font-extrabold text-white tracking-tight">
-            Welcome back, {user?.name?.split(' ')[0]}
+          <p className="text-xs font-bold uppercase tracking-wider text-blue-100">
+            {restaurant?.name}
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold mt-1 tracking-tight">
+            Hello, {user?.name?.split(' ')[0]}!
           </h1>
-          <p className="text-sm text-slate-400 mt-0.5">
-            Live overview for <strong className="text-slate-200">{restaurant?.name}</strong>
+          <p className="text-sm text-blue-50 mt-1">
+            Everything happening at your restaurant today — simple, clear, and live.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap gap-2.5">
           {user?.role !== 'kitchen' && (
-            <Link to="/app/pos" className="sd-btn-primary">
-              <CreditCard className="w-4 h-4" /> New Bill (POS)
+            <Link
+              to="/app/pos"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white text-blue-700 font-extrabold text-sm shadow-md hover:bg-blue-50 transition"
+              style={{ color: '#1d4ed8' }}
+            >
+              <CreditCard className="w-4 h-4" /> + New Bill (POS)
             </Link>
           )}
-          <Link to="/app/orders" className="sd-btn-secondary">
-            View Orders
+          <Link
+            to="/app/kds"
+            className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold text-sm transition"
+          >
+            <ChefHat className="w-4 h-4" /> Kitchen Screen
+          </Link>
+          <Link
+            to="/app/tables"
+            className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold text-sm transition"
+          >
+            <QrCode className="w-4 h-4" /> Tables & QR
           </Link>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-        <StatCard
-          title="Today's Sales"
-          value={formatMoney(summary.todaySales, sym)}
-          subtitle={`7-day total: ${formatMoney(summary.weekSales, sym)}`}
-          icon={IndianRupee}
-          accent="emerald"
-        />
-        <StatCard
-          title="Today's Orders"
-          value={summary.todayOrders}
-          subtitle={`${summary.cancelledOrders || 0} cancelled`}
-          icon={ShoppingBag}
-          accent="blue"
-        />
-        <StatCard
-          title="Pending Orders"
-          value={summary.pendingOrders}
-          subtitle="Active in kitchen / counter"
-          icon={Clock}
-          accent="amber"
-        />
-        <StatCard
-          title="Completed Orders"
-          value={summary.completedOrders}
-          subtitle="Closed today"
-          icon={CheckCircle2}
-          accent="purple"
-        />
-        <StatCard
-          title="Active Tables"
-          value={`${summary.activeTables} / ${summary.totalTables}`}
-          subtitle="Currently occupied"
-          icon={Grid3X3}
-          accent="blue"
-        />
+      {/* 4 Simple Big KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="bg-white rounded-3xl border border-emerald-100 p-5 shadow-[0_6px_20px_rgba(16,185,129,0.08)] flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Today's Earning</p>
+            <p className="text-3xl font-extrabold text-slate-900 mt-1">{formatMoney(summary.todaySales, sym)}</p>
+            <p className="text-xs text-slate-500 mt-1">Last 7 days: {formatMoney(summary.weekSales, sym)}</p>
+          </div>
+          <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <IndianRupee className="w-7 h-7" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-3xl border border-blue-100 p-5 shadow-[0_6px_20px_rgba(37,99,235,0.07)] flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Total Orders</p>
+            <p className="text-3xl font-extrabold text-slate-900 mt-1">{summary.todayOrders}</p>
+            <p className="text-xs text-slate-500 mt-1">{summary.completedOrders} completed today</p>
+          </div>
+          <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <ShoppingBag className="w-7 h-7" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-3xl border border-amber-100 p-5 shadow-[0_6px_20px_rgba(245,158,11,0.08)] flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-amber-700">Running Orders</p>
+            <p className="text-3xl font-extrabold text-slate-900 mt-1">{summary.pendingOrders}</p>
+            <p className="text-xs text-slate-500 mt-1">In kitchen or counter</p>
+          </div>
+          <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <Clock className="w-7 h-7" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-3xl border border-violet-100 p-5 shadow-[0_6px_20px_rgba(124,58,237,0.07)] flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-violet-700">Occupied Tables</p>
+            <p className="text-3xl font-extrabold text-slate-900 mt-1">
+              {summary.activeTables} <span className="text-lg text-slate-400 font-bold">/ {summary.totalTables}</span>
+            </p>
+            <p className="text-xs text-slate-500 mt-1">{Math.max(0, summary.totalTables - summary.activeTables)} tables free</p>
+          </div>
+          <div className="w-14 h-14 rounded-2xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+            <Grid3X3 className="w-7 h-7" />
+          </div>
+        </div>
       </div>
 
-      {/* Middle Row: 7-Day Sales Summary & Payment Breakdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="sd-card p-5 lg:col-span-2">
-          <div className="flex items-center justify-between mb-5">
-            <div>
-              <h2 className="text-base font-bold text-white">7-Day Sales Summary</h2>
-              <p className="text-xs text-slate-400">Actual paid transactions recorded in database</p>
+      {/* Today's Payment Method Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { key: 'cash', label: 'Cash Received', icon: Banknote, cls: 'bg-emerald-50 border-emerald-200 text-emerald-700' },
+          { key: 'upi', label: 'UPI Payments', icon: Smartphone, cls: 'bg-blue-50 border-blue-200 text-blue-700' },
+          { key: 'card', label: 'Card Payments', icon: CreditCard, cls: 'bg-violet-50 border-violet-200 text-violet-700' },
+          { key: 'other', label: 'Other', icon: Wallet, cls: 'bg-slate-50 border-slate-200 text-slate-700' },
+        ].map((p) => {
+          const Icon = p.icon;
+          return (
+            <div key={p.key} className={`rounded-2xl border p-4 flex items-center gap-3 ${p.cls}`}>
+              <Icon className="w-5 h-5 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase opacity-80 truncate">{p.label}</p>
+                <p className="text-lg font-extrabold text-slate-900">{formatMoney(paymentBreakdown[p.key] || 0, sym)}</p>
+              </div>
             </div>
-            <Link to="/app/reports" className="text-xs text-brand-cyan font-semibold hover:underline flex items-center gap-1">
-              Full Reports <ArrowRight className="w-3.5 h-3.5" />
+          );
+        })}
+      </div>
+
+      {/* Sales Chart & Top Selling Dishes */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="bg-white rounded-3xl border border-orange-100 p-6 shadow-[0_6px_24px_rgba(15,23,42,0.05)] lg:col-span-2">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900">Last 7 Days Earning</h2>
+              <p className="text-xs text-slate-500">Easy daily comparison of paid bills</p>
+            </div>
+            <Link to="/app/reports" className="text-xs font-extrabold text-blue-600 hover:underline flex items-center gap-1">
+              Open Reports <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
+
           {summary.weekSales === 0 ? (
             <EmptyState
               icon={ShoppingBag}
-              title="No sales recorded yet"
-              description="Complete your first bill in POS or receive a QR order to see live sales activity here."
+              title="No bills yet"
+              description="Make your first bill in POS to see daily sales bars here."
               action={
                 <Link to="/app/pos" className="sd-btn-primary !text-xs">
-                  Open Fast POS
+                  Make First Bill
                 </Link>
               }
             />
           ) : (
-            <div className="grid grid-cols-7 gap-2 sm:gap-3 items-end h-44 pt-4">
+            <div className="grid grid-cols-7 gap-2 sm:gap-4 items-end h-56 pt-4">
               {salesSummary.map((day) => {
-                const pct = Math.max(4, Math.round((day.sales / maxDaySales) * 100));
+                const pct = day.sales > 0 ? Math.max(10, Math.round((day.sales / maxDaySales) * 100)) : 4;
                 return (
-                  <div key={day.date} className="flex flex-col items-center h-full justify-end gap-2 group">
-                    <span className="text-[10px] font-semibold text-slate-400 opacity-0 group-hover:opacity-100 transition truncate max-w-full">
-                      {formatMoney(day.sales, sym)}
+                  <div key={day.date} className="flex flex-col items-center h-full justify-end gap-2">
+                    <span className="text-[10px] sm:text-xs font-extrabold text-slate-700 truncate max-w-full">
+                      {day.sales > 0 ? formatMoney(day.sales, sym) : '-'}
                     </span>
-                    <div className="w-full max-w-[44px] bg-navy-900 rounded-t-lg overflow-hidden h-full flex items-end border border-subtle/50">
+                    <div className="w-full max-w-[54px] bg-blue-50/70 rounded-2xl overflow-hidden flex-1 flex items-end border border-blue-100/70">
                       <div
-                        className="w-full bg-gradient-to-t from-brand-blue to-brand-cyan rounded-t-lg transition-all duration-300"
-                        style={{ height: `${day.sales > 0 ? pct : 3}%` }}
-                        title={`${day.label}: ${formatMoney(day.sales, sym)} (${day.count} bills)`}
+                        className={`w-full rounded-2xl transition-all duration-300 ${
+                          day.sales > 0
+                            ? 'bg-gradient-to-t from-blue-600 to-sky-400'
+                            : 'bg-slate-200'
+                        }`}
+                        style={{ height: `${pct}%` }}
                       />
                     </div>
-                    <span className="text-[10px] text-slate-400 font-medium truncate max-w-full">{day.label}</span>
+                    <span className="text-[11px] font-bold text-slate-500 truncate max-w-full">{day.label}</span>
                   </div>
                 );
               })}
@@ -190,137 +242,78 @@ function DashboardPage() {
           )}
         </div>
 
-        <div className="sd-card p-5 space-y-4">
-          <div>
-            <h2 className="text-base font-bold text-white">Today's Payments</h2>
-            <p className="text-xs text-slate-400">Breakdown by payment method</p>
-          </div>
-          <div className="space-y-3">
-            {[
-              { key: 'cash', label: 'Cash', color: 'bg-emerald-500' },
-              { key: 'upi', label: 'UPI', color: 'bg-brand-electric' },
-              { key: 'card', label: 'Card', color: 'bg-indigo-400' },
-              { key: 'other', label: 'Other', color: 'bg-slate-400' },
-            ].map((m) => {
-              const amount = Number(paymentBreakdown[m.key] || 0);
-              const pct = summary.todaySales > 0 ? Math.round((amount / summary.todaySales) * 100) : 0;
-              return (
-                <div key={m.key}>
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="font-medium text-slate-300">{m.label}</span>
-                    <span className="font-bold text-white">
-                      {formatMoney(amount, sym)}{' '}
-                      <span className="text-slate-500 font-normal">({pct}%)</span>
-                    </span>
-                  </div>
-                  <div className="h-2 rounded-full bg-navy-900 overflow-hidden">
-                    <div className={`h-full ${m.color} rounded-full transition-all`} style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="pt-3 border-t border-subtle">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Flame className="w-3.5 h-3.5 text-amber-400" /> Popular Items
-              </h3>
-            </div>
-            {popularItems.length === 0 ? (
-              <p className="text-xs text-slate-500">Top-selling menu items will appear here after your first orders.</p>
-            ) : (
-              <div className="space-y-2">
-                {popularItems.map((item) => (
-                  <div key={item.name} className="flex items-center justify-between text-xs">
-                    <span className="text-slate-200 truncate pr-2">{item.name}</span>
-                    <span className="text-brand-cyan font-semibold shrink-0">
-                      {item.quantity} sold
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Row: Recent Transactions & Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="sd-card p-5 lg:col-span-2">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-bold text-white">Recent Orders & Transactions</h2>
-            <Link to="/app/orders" className="text-xs text-brand-cyan font-semibold hover:underline">
-              See all
-            </Link>
-          </div>
-          {recentOrders.length === 0 ? (
-            <EmptyState
-              icon={UtensilsCrossed}
-              title="No orders yet"
-              description="Create your menu items and place your first order from POS or a Table QR code."
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="text-[11px] uppercase tracking-wider text-slate-400 border-b border-subtle">
-                    <th className="pb-2.5 pr-3">Order</th>
-                    <th className="pb-2.5 pr-3">Type</th>
-                    <th className="pb-2.5 pr-3">Customer</th>
-                    <th className="pb-2.5 pr-3">Total</th>
-                    <th className="pb-2.5 pr-3">Payment</th>
-                    <th className="pb-2.5">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-subtle/60">
-                  {recentOrders.map((o) => (
-                    <tr key={o._id} className="hover:bg-white/[0.02]">
-                      <td className="py-3 pr-3 font-semibold text-white whitespace-nowrap">
-                        {o.orderNumber}
-                        <span className="block text-[10px] font-normal text-slate-500">{formatTimeAgo(o.createdAt)}</span>
-                      </td>
-                      <td className="py-3 pr-3 text-xs text-slate-300 whitespace-nowrap">
-                        {getOrderTypeLabel(o.orderType)}
-                        {o.tableNumber ? ` • T-${o.tableNumber}` : ''}
-                      </td>
-                      <td className="py-3 pr-3 text-xs text-slate-300">{o.customerName || 'Walk-in'}</td>
-                      <td className="py-3 pr-3 font-bold text-brand-cyan whitespace-nowrap">
-                        {formatMoney(o.grandTotal, sym)}
-                      </td>
-                      <td className="py-3 pr-3">
-                        <StatusBadge status={o.paymentStatus} label={`${o.paymentMethod} • ${o.paymentStatus}`} />
-                      </td>
-                      <td className="py-3">
-                        <StatusBadge status={o.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="sd-card p-5">
-          <h2 className="text-base font-bold text-white flex items-center gap-2 mb-4">
-            <Activity className="w-4 h-4 text-brand-cyan" /> Recent Activity
+        <div className="bg-white rounded-3xl border border-orange-100 p-6 shadow-[0_6px_24px_rgba(15,23,42,0.05)]">
+          <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2 mb-4">
+            <Flame className="w-5 h-5 text-amber-500" /> Best-Selling Dishes
           </h2>
-          {recentActivity.length === 0 ? (
-            <p className="text-xs text-slate-500 py-4">Account and order events will appear here.</p>
+          {popularItems.length === 0 ? (
+            <p className="text-sm text-slate-500 py-8 text-center">Your popular dishes will show here after a few orders.</p>
           ) : (
             <div className="space-y-3">
-              {recentActivity.map((act) => (
-                <div key={act._id} className="text-xs border-b border-subtle/50 pb-2.5 last:border-0 last:pb-0">
-                  <p className="text-slate-200 font-medium">{act.action.replace(/_/g, ' ')}</p>
-                  <p className="text-slate-500 mt-0.5">
-                    {act.actorName} · {formatTimeAgo(act.createdAt)}
-                  </p>
+              {popularItems.map((item, idx) => (
+                <div
+                  key={item.name}
+                  className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-orange-50/60 border border-orange-100"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-7 h-7 rounded-xl bg-amber-500 text-white text-xs font-extrabold flex items-center justify-center shrink-0 sd-keep-white">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold text-slate-900 truncate">{item.name}</p>
+                      <p className="text-[11px] font-semibold text-slate-500">{item.quantity} sold</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-extrabold text-emerald-700 shrink-0">{formatMoney(item.revenue, sym)}</span>
                 </div>
               ))}
             </div>
           )}
         </div>
+      </div>
+
+      {/* Recent Orders Clean List */}
+      <div className="bg-white rounded-3xl border border-orange-100 p-6 shadow-[0_6px_24px_rgba(15,23,42,0.05)]">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-extrabold text-slate-900">Recent Orders</h2>
+          <Link to="/app/orders" className="text-xs font-extrabold text-blue-600 hover:underline">
+            View All Orders →
+          </Link>
+        </div>
+        {recentOrders.length === 0 ? (
+          <EmptyState
+            icon={ShoppingBag}
+            title="No orders yet"
+            description="Orders placed from POS or Table QR will show right here."
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {recentOrders.slice(0, 6).map((o) => (
+              <div
+                key={o._id}
+                className="p-4 rounded-2xl bg-slate-50/70 border border-slate-100 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-extrabold text-slate-900">
+                      {o.tableNumber ? `Table ${o.tableNumber}` : getOrderTypeLabel(o.orderType)}
+                    </span>
+                    <StatusBadge status={o.status} />
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1 truncate">
+                    {o.customerName || 'Walk-in'} · {o.orderNumber} · {formatTimeAgo(o.createdAt)}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-base font-extrabold text-emerald-700">{formatMoney(o.grandTotal, sym)}</p>
+                  <p className="text-[10px] font-bold uppercase text-slate-500">
+                    {o.paymentMethod} • {o.paymentStatus}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

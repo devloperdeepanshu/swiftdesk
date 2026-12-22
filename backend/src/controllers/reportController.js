@@ -1,6 +1,8 @@
 const Order = require('../models/Order');
+const User = require('../models/User');
 const { round2 } = require('../utils/orderCalculator');
 const { toCSV, toXLSXBuffer } = require('../utils/exportHelpers');
+const { isValidObjectId } = require('../middleware/validate');
 
 function resolveDateRange(query) {
   const now = new Date();
@@ -11,31 +13,83 @@ function resolveDateRange(query) {
 
   if (period === 'today') {
     start.setHours(0, 0, 0, 0);
+  } else if (period === 'yesterday') {
+    start.setDate(start.getDate() - 1);
+    start.setHours(0, 0, 0, 0);
+    end = new Date(start);
+    end.setHours(23, 59, 59, 999);
+  } else if (period === 'date' && query.date) {
+    start = new Date(`${query.date}T00:00:00`);
+    end = new Date(`${query.date}T23:59:59.999`);
   } else if (period === 'weekly' || period === '7d') {
     start.setDate(start.getDate() - 6);
     start.setHours(0, 0, 0, 0);
   } else if (period === 'monthly' || period === '30d') {
     start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
   } else if (period === 'custom' && query.from && query.to) {
-    start = new Date(query.from);
-    start.setHours(0, 0, 0, 0);
-    end = new Date(query.to);
-    end.setHours(23, 59, 59, 999);
+    start = new Date(`${query.from}T00:00:00`);
+    end = new Date(`${query.to}T23:59:59.999`);
   } else {
     start.setHours(0, 0, 0, 0);
   }
   return { start, end, period };
 }
 
+function buildDateBuckets(start, end) {
+  const map = new Map();
+  const cursor = new Date(start);
+  cursor.setHours(0, 0, 0, 0);
+  const limit = new Date(end);
+  limit.setHours(0, 0, 0, 0);
+  let guard = 0;
+  while (cursor <= limit && guard < 62) {
+    const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+    map.set(key, {
+      date: key,
+      label: cursor.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+      orders: 0,
+      sales: 0,
+      gross: 0,
+      tax: 0,
+      discounts: 0,
+    });
+    cursor.setDate(cursor.getDate() + 1);
+    guard += 1;
+  }
+  return map;
+}
+
+function localDayKey(dateVal) {
+  const d = new Date(dateVal);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 async function computeReportData(restaurantId, query) {
   const { start, end, period } = resolveDateRange(query);
 
-  const orders = await Order.find({
+  const mongoQuery = {
     restaurantId,
     createdAt: { $gte: start, $lte: end },
-  })
-    .sort({ createdAt: -1 })
-    .lean();
+  };
+
+  if (query.staffId && query.staffId !== 'all') {
+    if (query.staffId === 'qr_customer') {
+      mongoQuery.source = 'qr_customer';
+    } else if (isValidObjectId(query.staffId)) {
+      mongoQuery.createdByUserId = query.staffId;
+    }
+  }
+  if (query.paymentMethod && ['cash', 'upi', 'card', 'other'].includes(query.paymentMethod)) {
+    mongoQuery.paymentMethod = query.paymentMethod;
+  }
+  if (query.orderType && ['dine_in', 'takeaway', 'online', 'qr'].includes(query.orderType)) {
+    mongoQuery.orderType = query.orderType;
+  }
+
+  const [orders, staffList] = await Promise.all([
+    Order.find(mongoQuery).sort({ createdAt: -1 }).lean(),
+    User.find({ restaurantId }).select('_id name role email isActive').sort({ role: 1, name: 1 }).lean(),
+  ]);
 
   let grossSales = 0;
   let paidSales = 0;
@@ -49,12 +103,21 @@ async function computeReportData(restaurantId, query) {
   const orderTypeBreakdown = { dine_in: 0, takeaway: 0, online: 0, qr: 0 };
   const itemStats = new Map();
   const categoryStats = new Map();
-  const dailyStats = new Map();
+  const staffStats = new Map();
+  const dailyStats = buildDateBuckets(start, end);
 
   for (const o of orders) {
-    const dayKey = new Date(o.createdAt).toISOString().slice(0, 10);
+    const dayKey = localDayKey(o.createdAt);
     if (!dailyStats.has(dayKey)) {
-      dailyStats.set(dayKey, { date: dayKey, orders: 0, sales: 0, tax: 0, discounts: 0 });
+      dailyStats.set(dayKey, {
+        date: dayKey,
+        label: new Date(o.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+        orders: 0,
+        sales: 0,
+        gross: 0,
+        tax: 0,
+        discounts: 0,
+      });
     }
     const ds = dailyStats.get(dayKey);
 
@@ -64,22 +127,41 @@ async function computeReportData(restaurantId, query) {
     }
 
     if (o.status === 'completed') completedOrders += 1;
-    grossSales += Number(o.grandTotal || 0);
+    const totalVal = Number(o.grandTotal || 0);
+    grossSales += totalVal;
     discountTotal += Number(o.discountTotal || 0);
     taxTotal += Number(o.taxAmount || 0);
 
     ds.orders += 1;
+    ds.gross = round2(ds.gross + totalVal);
     ds.tax = round2(ds.tax + Number(o.taxAmount || 0));
     ds.discounts = round2(ds.discounts + Number(o.discountTotal || 0));
 
+    // Staff-wise stats
+    const stKey = o.createdByUserId ? String(o.createdByUserId) : 'qr_customer';
+    const stName = o.createdByUserId ? o.createdByName || 'Staff' : 'QR Self-Order';
+    if (!staffStats.has(stKey)) {
+      staffStats.set(stKey, {
+        id: stKey,
+        name: stName,
+        orders: 0,
+        paidSales: 0,
+        grossSales: 0,
+      });
+    }
+    const st = staffStats.get(stKey);
+    st.orders += 1;
+    st.grossSales = round2(st.grossSales + totalVal);
+
     if (o.paymentStatus === 'paid') {
-      paidSales += Number(o.grandTotal || 0);
-      ds.sales = round2(ds.sales + Number(o.grandTotal || 0));
+      paidSales += totalVal;
+      ds.sales = round2(ds.sales + totalVal);
+      st.paidSales = round2(st.paidSales + totalVal);
       if (paymentBreakdown[o.paymentMethod] !== undefined) {
-        paymentBreakdown[o.paymentMethod] = round2(paymentBreakdown[o.paymentMethod] + Number(o.grandTotal || 0));
+        paymentBreakdown[o.paymentMethod] = round2(paymentBreakdown[o.paymentMethod] + totalVal);
       }
     } else {
-      unpaidTotal += Number(o.grandTotal || 0);
+      unpaidTotal += totalVal;
     }
 
     if (orderTypeBreakdown[o.orderType] !== undefined) {
@@ -107,6 +189,7 @@ async function computeReportData(restaurantId, query) {
 
   const bestSellingItems = Array.from(itemStats.values()).sort((a, b) => b.revenue - a.revenue).slice(0, 15);
   const categoryBreakdown = Array.from(categoryStats.values()).sort((a, b) => b.revenue - a.revenue);
+  const staffBreakdown = Array.from(staffStats.values()).sort((a, b) => b.grossSales - a.grossSales);
   const dailyTrend = Array.from(dailyStats.values()).sort((a, b) => a.date.localeCompare(b.date));
 
   const nonCancelled = orders.length - cancelledOrders;
@@ -130,6 +213,8 @@ async function computeReportData(restaurantId, query) {
     orderTypeBreakdown,
     bestSellingItems,
     categoryBreakdown,
+    staffBreakdown,
+    staffList: staffList.map((u) => ({ id: String(u._id), name: u.name, role: u.role })),
     dailyTrend,
     transactions: orders.map((o) => ({
       _id: o._id,
@@ -138,6 +223,7 @@ async function computeReportData(restaurantId, query) {
       orderType: o.orderType,
       tableNumber: o.tableNumber || '-',
       customerName: o.customerName || 'Walk-in',
+      createdByName: o.createdByName || 'QR Self-Order',
       itemsCount: (o.items || []).reduce((acc, i) => acc + i.quantity, 0),
       subtotal: o.subtotal,
       discountTotal: o.discountTotal,
@@ -174,6 +260,7 @@ async function exportReports(req, res, next) {
       Type: t.orderType,
       Table: t.tableNumber,
       Customer: t.customerName,
+      'Created By': t.createdByName,
       Items: t.itemsCount,
       Subtotal: t.subtotal,
       Discount: t.discountTotal,
@@ -202,6 +289,15 @@ async function exportReports(req, res, next) {
             { Metric: 'Card', Value: report.paymentBreakdown.card },
             { Metric: 'Other', Value: report.paymentBreakdown.other },
           ],
+        },
+        {
+          name: 'Staff Sales',
+          rows: report.staffBreakdown.map((st) => ({
+            Staff: st.name,
+            Orders: st.orders,
+            'Paid Sales': st.paidSales,
+            'Gross Sales': st.grossSales,
+          })),
         },
         {
           name: 'Best Sellers',
@@ -234,6 +330,7 @@ async function exportReports(req, res, next) {
       'Type',
       'Table',
       'Customer',
+      'Created By',
       'Items',
       'Subtotal',
       'Discount',

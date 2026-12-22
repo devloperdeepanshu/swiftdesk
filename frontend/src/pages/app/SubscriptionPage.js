@@ -137,14 +137,14 @@ function SubscriptionPage() {
       </div>
 
       {data?.gatewayConfigured && data?.testMode && (
-        <div className="rounded-2xl border border-brand-blue/35 bg-brand-blue/10 p-4 flex items-start gap-3 text-xs text-sky-200">
-          <ShieldCheck className="w-5 h-5 text-brand-cyan shrink-0 mt-0.5" />
+        <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 flex items-start gap-3 text-xs text-blue-900">
+          <ShieldCheck className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
           <div>
-            <p className="font-bold text-white">Razorpay Connected — Test Mode Active</p>
-            <p className="mt-0.5 text-slate-300">
+            <p className="font-extrabold text-blue-900">Razorpay Connected — Test Mode Active</p>
+            <p className="mt-0.5 text-blue-800">
               Checkout, server-side order creation, and HMAC signature verification are ready for test payments.
               {!data?.webhookConfigured && (
-                <> Add <code className="bg-black/30 px-1 rounded">RAZORPAY_WEBHOOK_SECRET</code> in <code className="bg-black/30 px-1 rounded">backend/.env</code> before switching to live webhooks.</>
+                <> Add <code className="bg-white px-1.5 py-0.5 rounded border border-blue-200">RAZORPAY_WEBHOOK_SECRET</code> in <code className="bg-white px-1.5 py-0.5 rounded border border-blue-200">backend/.env</code> before switching to live webhooks.</>
               )}
             </p>
           </div>
@@ -152,14 +152,13 @@ function SubscriptionPage() {
       )}
 
       {!data?.gatewayConfigured && (
-        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 flex items-start gap-3 text-xs text-amber-200">
-          <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex items-start gap-3 text-xs text-amber-900">
+          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
           <div>
-            <p className="font-bold text-amber-100">Razorpay Live Credentials Not Configured</p>
-            <p className="mt-0.5 text-amber-200/85">
-              Server-side payment order creation, HMAC signature verification, and webhook handling are fully built. Add{' '}
-              <code className="bg-black/30 px-1 rounded">RAZORPAY_KEY_ID</code> and{' '}
-              <code className="bg-black/30 px-1 rounded">RAZORPAY_KEY_SECRET</code> in <code className="bg-black/30 px-1 rounded">backend/.env</code> to enable live billing.
+            <p className="font-extrabold text-amber-900">Razorpay Live Credentials Not Configured</p>
+            <p className="mt-0.5 text-amber-800">
+              Add <code className="bg-white px-1.5 py-0.5 rounded border border-amber-200">RAZORPAY_KEY_ID</code> and{' '}
+              <code className="bg-white px-1.5 py-0.5 rounded border border-amber-200">RAZORPAY_KEY_SECRET</code> in <code className="bg-white px-1.5 py-0.5 rounded border border-amber-200">backend/.env</code> to enable live billing.
             </p>
           </div>
         </div>

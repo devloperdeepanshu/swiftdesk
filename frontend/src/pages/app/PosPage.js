@@ -14,6 +14,7 @@ import {
   ShoppingCart,
   Percent,
   CheckCircle2,
+  SlidersHorizontal,
 } from 'lucide-react';
 import api, { resolveAssetUrl } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -49,11 +50,7 @@ function PosPage() {
   const [markPaid, setMarkPaid] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  const [customizing, setCustomizing] = useState(null);
-  const [selectedVariant, setSelectedVariant] = useState('');
-  const [selectedAddons, setSelectedAddons] = useState([]);
-  const [discountItemKey, setDiscountItemKey] = useState(null);
-
+  const [expandedCartKey, setExpandedCartKey] = useState(null);
   const [receiptOrder, setReceiptOrder] = useState(null);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
 
@@ -88,21 +85,12 @@ function PosPage() {
     });
   }, [items, activeCategory, search]);
 
-  function handleItemClick(item) {
-    if ((item.variants && item.variants.length > 0) || (item.addons && item.addons.length > 0)) {
-      setCustomizing(item);
-      setSelectedVariant(item.variants?.[0]?.name || '');
-      setSelectedAddons([]);
-      return;
-    }
-    addToCart(item, '', []);
-  }
-
-  function addToCart(item, variantName, addons) {
-    const vObj = (item.variants || []).find((v) => v.name === variantName);
+  // Fast ONE-TOUCH add — zero pop-ups ever!
+  function quickAdd(item, variantName = '') {
+    const resolvedVariant = variantName || '';
+    const vObj = resolvedVariant ? (item.variants || []).find((v) => v.name === resolvedVariant) : null;
     const unitPrice = vObj ? Number(vObj.price) : Number(item.price);
-    const addonsTotal = addons.reduce((sum, a) => sum + Number(a.price || 0), 0);
-    const key = `${item._id}|${variantName}|${addons.map((a) => a.name).sort().join(',')}`;
+    const key = `${item._id}|${resolvedVariant}|`;
 
     setCart((prev) => {
       const exists = prev.find((c) => c.key === key);
@@ -114,18 +102,61 @@ function PosPage() {
         {
           key,
           menuItemId: item._id,
+          menuItem: item,
           name: item.name,
-          variantName,
+          variantName: resolvedVariant,
           unitPrice,
-          addons,
-          addonsTotal,
+          addons: [],
+          addonsTotal: 0,
           quantity: 1,
           discountType: 'none',
           discountValue: 0,
         },
       ];
     });
-    setCustomizing(null);
+  }
+
+  function changeItemVariantInline(cartKey, variantObj) {
+    setCart((prev) =>
+      prev.map((c) => {
+        if (c.key !== cartKey) return c;
+        const unitPrice = variantObj ? Number(variantObj.price) : Number(c.menuItem.price);
+        return {
+          ...c,
+          variantName: variantObj ? variantObj.name : '',
+          unitPrice,
+        };
+      })
+    );
+  }
+
+  function toggleAddonInline(cartKey, addon) {
+    setCart((prev) =>
+      prev.map((c) => {
+        if (c.key !== cartKey) return c;
+        const has = c.addons.some((a) => a.name === addon.name);
+        const nextAddons = has ? c.addons.filter((a) => a.name !== addon.name) : [...c.addons, addon];
+        const addonsTotal = nextAddons.reduce((sum, a) => sum + Number(a.price || 0), 0);
+        return { ...c, addons: nextAddons, addonsTotal };
+      })
+    );
+  }
+
+  function getItemQtyInCart(itemId) {
+    return cart.filter((c) => c.menuItemId === itemId).reduce((acc, c) => acc + c.quantity, 0);
+  }
+
+  function decrementItemFromCard(itemId) {
+    setCart((prev) => {
+      const idx = [...prev].reverse().findIndex((c) => c.menuItemId === itemId);
+      if (idx === -1) return prev;
+      const realIdx = prev.length - 1 - idx;
+      const target = prev[realIdx];
+      if (target.quantity <= 1) {
+        return prev.filter((_, i) => i !== realIdx);
+      }
+      return prev.map((c, i) => (i === realIdx ? { ...c, quantity: c.quantity - 1 } : c));
+    });
   }
 
   function updateQty(key, delta) {
@@ -178,11 +209,8 @@ function PosPage() {
 
   async function handleCheckout() {
     if (cart.length === 0) {
-      toast.error('Add at least one item to generate a bill.');
+      toast.error('Please tap an item first to make a bill.');
       return;
-    }
-    if (orderType === 'dine_in' && !tableId && tables.length > 0) {
-      toast.info('Tip: Select a table or switch to Takeaway.');
     }
     setSubmitting(true);
     try {
@@ -209,7 +237,7 @@ function PosPage() {
       });
 
       const created = res.data.data;
-      toast.success(markPaid ? `Bill ${created.billNumber || created.orderNumber} generated!` : `Order ${created.orderNumber} sent to kitchen!`);
+      toast.success(markPaid ? `Bill ${created.billNumber || created.orderNumber} done!` : `Order sent to kitchen!`);
       setReceiptOrder(created);
       setCart([]);
       setCustomerName('');
@@ -217,6 +245,7 @@ function PosPage() {
       setOrderNotes('');
       setBillDiscountType('none');
       setBillDiscountValue('');
+      setExpandedCartKey(null);
       setMobileCartOpen(false);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not create order.');
@@ -225,23 +254,34 @@ function PosPage() {
     }
   }
 
+  const totalItems = cart.reduce((a, c) => a + c.quantity, 0);
+
   const cartPanel = (
-    <div className="flex flex-col h-full">
-      <div className="px-4 py-3 border-b border-subtle flex items-center justify-between">
+    <div className="flex flex-col h-full bg-white">
+      <div className="px-4 py-3.5 border-b border-orange-100 flex items-center justify-between bg-gradient-to-r from-orange-50/60 to-sky-50/60">
         <div className="flex items-center gap-2">
-          <ShoppingCart className="w-4 h-4 text-brand-cyan" />
-          <h2 className="text-sm font-bold text-white">Current Bill ({cart.reduce((a, c) => a + c.quantity, 0)})</h2>
+          <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center sd-keep-white">
+            <ShoppingCart className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900">Bill Summary</h2>
+            <p className="text-[11px] font-semibold text-slate-500">{totalItems} item{totalItems === 1 ? '' : 's'} added</p>
+          </div>
         </div>
         {cart.length > 0 && (
-          <button type="button" onClick={() => setCart([])} className="text-xs text-rose-400 hover:underline">
-            Clear
+          <button
+            type="button"
+            onClick={() => setCart([])}
+            className="text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-xl border border-rose-200"
+          >
+            Clear All
           </button>
         )}
       </div>
 
       {/* Order Type & Table */}
-      <div className="p-3 border-b border-subtle space-y-2.5">
-        <div className="grid grid-cols-3 gap-1.5 bg-navy-900 p-1 rounded-xl border border-subtle">
+      <div className="p-3 border-b border-orange-100 space-y-2.5">
+        <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl">
           {[
             { id: 'dine_in', label: 'Dine-In' },
             { id: 'takeaway', label: 'Takeaway' },
@@ -251,8 +291,10 @@ function PosPage() {
               key={t.id}
               type="button"
               onClick={() => setOrderType(t.id)}
-              className={`py-1.5 rounded-lg text-xs font-semibold transition ${
-                orderType === t.id ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'
+              className={`py-2 rounded-xl text-xs font-extrabold transition ${
+                orderType === t.id
+                  ? 'bg-white text-blue-600 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               {t.label}
@@ -262,11 +304,15 @@ function PosPage() {
 
         <div className="grid grid-cols-2 gap-2">
           {orderType === 'dine_in' && (
-            <select className="sd-input !py-2 !text-xs col-span-2" value={tableId} onChange={(e) => setTableId(e.target.value)}>
-              <option value="">Select Table (Optional)</option>
+            <select
+              className="sd-input !py-2 !text-xs font-semibold col-span-2"
+              value={tableId}
+              onChange={(e) => setTableId(e.target.value)}
+            >
+              <option value="">🪑 Choose Table (Optional)</option>
               {tables.map((t) => (
                 <option key={t._id} value={t._id}>
-                  Table {t.tableNumber} ({t.status})
+                  Table {t.tableNumber} — {t.status}
                 </option>
               ))}
             </select>
@@ -287,11 +333,12 @@ function PosPage() {
       </div>
 
       {/* Cart Items */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2 min-h-[160px]">
+      <div className="flex-1 overflow-y-auto p-3 space-y-2 min-h-[150px] bg-[#FFFBF5]/60">
         {cart.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center py-8 text-slate-500">
-            <ShoppingCart className="w-8 h-8 mb-2 opacity-40" />
-            <p className="text-xs">Tap items on the left to build a bill fast.</p>
+          <div className="h-full flex flex-col items-center justify-center text-center py-8 text-slate-400">
+            <ShoppingCart className="w-10 h-10 mb-2 opacity-40 text-blue-400" />
+            <p className="text-sm font-bold text-slate-600">Tap any dish to add</p>
+            <p className="text-xs text-slate-400 mt-0.5">1 touch = +1 item instantly. No pop-ups!</p>
           </div>
         ) : (
           cart.map((c) => {
@@ -302,71 +349,140 @@ function PosPage() {
                 : c.discountType === 'fixed'
                 ? Math.min(lineBase, c.discountValue)
                 : 0;
+            const hasExtras =
+              (c.menuItem?.variants?.length || 0) > 0 || (c.menuItem?.addons?.length || 0) > 0;
+            const isExpanded = expandedCartKey === c.key;
+
             return (
-              <div key={c.key} className="rounded-xl bg-navy-900 border border-subtle p-2.5 space-y-2">
+              <div key={c.key} className="rounded-2xl bg-white border border-orange-100 p-3 shadow-sm space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-white truncate">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-extrabold text-slate-900 leading-snug">
                       {c.name}
-                      {c.variantName ? ` (${c.variantName})` : ''}
+                      {c.variantName ? <span className="text-blue-600"> ({c.variantName})</span> : ''}
                     </p>
                     {c.addons.length > 0 && (
-                      <p className="text-[10px] text-slate-400 truncate">+{c.addons.map((a) => a.name).join(', ')}</p>
+                      <p className="text-[11px] text-emerald-600 font-medium truncate">
+                        + {c.addons.map((a) => a.name).join(', ')}
+                      </p>
                     )}
-                    <p className="text-xs font-bold text-brand-cyan mt-0.5">{formatMoney(Math.max(0, lineBase - lineDisc), sym)}</p>
+                    <p className="text-xs font-extrabold text-blue-600 mt-0.5">
+                      {formatMoney(Math.max(0, lineBase - lineDisc), sym)}
+                    </p>
                   </div>
+
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => updateQty(c.key, -1)}
-                      className="w-6 h-6 rounded-md bg-navy-800 border border-subtle flex items-center justify-center hover:border-brand-blue"
+                      className="w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center font-bold"
                     >
-                      <Minus className="w-3 h-3" />
+                      <Minus className="w-3.5 h-3.5" />
                     </button>
-                    <span className="w-5 text-center text-xs font-bold">{c.quantity}</span>
+                    <span className="w-6 text-center text-sm font-extrabold text-slate-900">{c.quantity}</span>
                     <button
                       type="button"
                       onClick={() => updateQty(c.key, 1)}
-                      className="w-6 h-6 rounded-md bg-navy-800 border border-subtle flex items-center justify-center hover:border-brand-blue"
+                      className="w-7 h-7 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center font-bold sd-keep-white"
                     >
-                      <Plus className="w-3 h-3" />
+                      <Plus className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => setDiscountItemKey(discountItemKey === c.key ? null : c.key)}
-                      className="w-6 h-6 rounded-md bg-navy-800 border border-subtle flex items-center justify-center text-amber-400 hover:border-amber-400"
-                      title="Item discount"
+                      onClick={() => setExpandedCartKey(isExpanded ? null : c.key)}
+                      className={`w-7 h-7 rounded-xl flex items-center justify-center border transition ${
+                        isExpanded
+                          ? 'bg-amber-100 border-amber-300 text-amber-700'
+                          : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-900'
+                      }`}
+                      title={hasExtras ? 'Options & Discount' : 'Item Discount'}
                     >
-                      <Percent className="w-3 h-3" />
+                      {hasExtras ? <SlidersHorizontal className="w-3.5 h-3.5" /> : <Percent className="w-3.5 h-3.5" />}
                     </button>
                     <button
                       type="button"
                       onClick={() => setCart((prev) => prev.filter((x) => x.key !== c.key))}
-                      className="w-6 h-6 rounded-md bg-navy-800 border border-subtle flex items-center justify-center text-rose-400 hover:border-rose-400"
+                      className="w-7 h-7 rounded-xl bg-rose-50 text-rose-500 hover:bg-rose-100 flex items-center justify-center"
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
-                {discountItemKey === c.key && (
-                  <div className="flex items-center gap-1.5 pt-1 border-t border-subtle/60">
-                    <select
-                      className="sd-input !py-1 !px-2 !text-[11px] w-24"
-                      value={c.discountType}
-                      onChange={(e) => updateItemDiscount(c.key, e.target.value, c.discountValue)}
-                    >
-                      <option value="none">No Disc</option>
-                      <option value="percent">% Off</option>
-                      <option value="fixed">{sym} Off</option>
-                    </select>
-                    <input
-                      type="number"
-                      min="0"
-                      className="sd-input !py-1 !px-2 !text-[11px] flex-1"
-                      placeholder="Value"
-                      value={c.discountValue || ''}
-                      onChange={(e) => updateItemDiscount(c.key, c.discountType === 'none' ? 'fixed' : c.discountType, e.target.value)}
-                    />
+
+                {/* Inline Options (no blocking modal!) */}
+                {isExpanded && (
+                  <div className="pt-2 border-t border-slate-100 space-y-2">
+                    {c.menuItem?.variants?.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => changeItemVariantInline(c.key, null)}
+                          className={`px-2 py-1 rounded-lg text-[11px] font-bold border ${
+                            !c.variantName ? 'bg-blue-600 text-white border-blue-600 sd-keep-white' : 'bg-slate-50 text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          Base ({formatMoney(c.menuItem.price, sym)})
+                        </button>
+                        {c.menuItem.variants.map((v) => (
+                          <button
+                            key={v.name}
+                            type="button"
+                            onClick={() => changeItemVariantInline(c.key, v)}
+                            className={`px-2 py-1 rounded-lg text-[11px] font-bold border ${
+                              c.variantName === v.name
+                                ? 'bg-blue-600 text-white border-blue-600 sd-keep-white'
+                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            {v.name} ({formatMoney(v.price, sym)})
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {c.menuItem?.addons?.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {c.menuItem.addons.map((a) => {
+                          const active = c.addons.some((x) => x.name === a.name);
+                          return (
+                            <button
+                              key={a.name}
+                              type="button"
+                              onClick={() => toggleAddonInline(c.key, a)}
+                              className={`px-2 py-1 rounded-lg text-[11px] font-bold border ${
+                                active
+                                  ? 'bg-emerald-600 text-white border-emerald-600 sd-keep-white'
+                                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              }`}
+                            >
+                              + {a.name} ({formatMoney(a.price, sym)})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        className="sd-input !py-1 !px-2 !text-[11px] w-24"
+                        value={c.discountType}
+                        onChange={(e) => updateItemDiscount(c.key, e.target.value, c.discountValue)}
+                      >
+                        <option value="none">No Disc</option>
+                        <option value="percent">% Off</option>
+                        <option value="fixed">{sym} Off</option>
+                      </select>
+                      <input
+                        type="number"
+                        min="0"
+                        className="sd-input !py-1 !px-2 !text-[11px] flex-1"
+                        placeholder="Item discount value"
+                        value={c.discountValue || ''}
+                        onChange={(e) =>
+                          updateItemDiscount(c.key, c.discountType === 'none' ? 'fixed' : c.discountType, e.target.value)
+                        }
+                      />
+                    </div>
                   </div>
                 )}
               </div>
@@ -376,22 +492,22 @@ function PosPage() {
       </div>
 
       {/* Totals & Payment */}
-      <div className="p-3.5 border-t border-subtle space-y-3 bg-navy-900/70">
+      <div className="p-3.5 border-t border-orange-100 space-y-2.5 bg-white">
         <div className="grid grid-cols-3 gap-1.5">
           <select
-            className="sd-input !py-1.5 !px-2 !text-xs"
+            className="sd-input !py-1.5 !px-2 !text-xs font-semibold"
             value={billDiscountType}
             onChange={(e) => setBillDiscountType(e.target.value)}
           >
-            <option value="none">Bill Disc</option>
+            <option value="none">Discount</option>
             <option value="percent">% Off</option>
             <option value="fixed">{sym} Off</option>
           </select>
           <input
             type="number"
             min="0"
-            className="sd-input !py-1.5 !px-2 !text-xs col-span-2"
-            placeholder="Discount amount (optional)"
+            className="sd-input !py-1.5 !px-2.5 !text-xs col-span-2"
+            placeholder="Bill discount (optional)"
             value={billDiscountValue}
             onChange={(e) => setBillDiscountValue(e.target.value)}
           />
@@ -399,40 +515,40 @@ function PosPage() {
 
         <input
           className="sd-input !py-1.5 !px-2.5 !text-xs"
-          placeholder="Order notes (e.g., less spicy)"
+          placeholder="Kitchen note (e.g., less spicy, no onion)"
           value={orderNotes}
           onChange={(e) => setOrderNotes(e.target.value)}
         />
 
-        <div className="space-y-1 text-xs">
-          <div className="flex justify-between text-slate-400">
+        <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3 space-y-1 text-xs">
+          <div className="flex justify-between text-slate-600">
             <span>Subtotal</span>
-            <span>{formatMoney(calc.subtotal, sym)}</span>
+            <span className="font-semibold">{formatMoney(calc.subtotal, sym)}</span>
           </div>
           {calc.totalDisc > 0 && (
-            <div className="flex justify-between text-amber-300">
+            <div className="flex justify-between text-amber-700 font-semibold">
               <span>Discounts</span>
               <span>-{formatMoney(calc.totalDisc, sym)}</span>
             </div>
           )}
           {calc.tax > 0 && (
-            <div className="flex justify-between text-slate-400">
+            <div className="flex justify-between text-slate-600">
               <span>
-                {restaurant?.taxLabel || 'Tax'} ({restaurant?.taxRate}%)
+                {restaurant?.taxLabel || 'GST'} ({restaurant?.taxRate}%)
               </span>
-              <span>{formatMoney(calc.tax, sym)}</span>
+              <span className="font-semibold">{formatMoney(calc.tax, sym)}</span>
             </div>
           )}
-          <div className="flex justify-between text-base font-extrabold text-white pt-1.5 border-t border-subtle">
-            <span>Grand Total</span>
-            <span className="text-brand-cyan">{formatMoney(calc.grandTotal, sym)}</span>
+          <div className="flex justify-between text-lg font-extrabold text-slate-900 pt-1.5 border-t border-slate-200">
+            <span>Total</span>
+            <span className="text-emerald-600">{formatMoney(calc.grandTotal, sym)}</span>
           </div>
         </div>
 
         <div className="space-y-2">
-          <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
-            <span>Record payment now & generate bill</span>
-            <input type="checkbox" checked={markPaid} onChange={(e) => setMarkPaid(e.target.checked)} />
+          <label className="flex items-center justify-between text-xs font-semibold text-slate-700 cursor-pointer px-1">
+            <span>Paid now & print bill</span>
+            <input type="checkbox" className="w-4 h-4 accent-blue-600" checked={markPaid} onChange={(e) => setMarkPaid(e.target.checked)} />
           </label>
 
           {markPaid && (
@@ -444,18 +560,19 @@ function PosPage() {
                 { id: 'other', label: 'Other', icon: Wallet },
               ].map((m) => {
                 const Icon = m.icon;
+                const active = paymentMethod === m.id;
                 return (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => setPaymentMethod(m.id)}
-                    className={`flex flex-col items-center gap-1 py-2 rounded-xl border text-[11px] font-semibold transition ${
-                      paymentMethod === m.id
-                        ? 'bg-brand-blue/20 border-brand-electric text-white'
-                        : 'bg-navy-800 border-subtle text-slate-400 hover:text-white'
+                    className={`flex flex-col items-center gap-1 py-2 rounded-2xl border-2 text-[11px] font-extrabold transition ${
+                      active
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
+                        : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
+                    <Icon className="w-4 h-4" />
                     {m.label}
                   </button>
                 );
@@ -468,14 +585,14 @@ function PosPage() {
           type="button"
           disabled={submitting || cart.length === 0}
           onClick={handleCheckout}
-          className="sd-btn-primary w-full !py-3 !text-sm shadow-glow"
+          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-extrabold text-sm shadow-[0_8px_20px_rgba(16,185,129,0.28)] flex items-center justify-center gap-2 transition active:scale-[0.98] disabled:opacity-50 sd-keep-white"
         >
-          <CheckCircle2 className="w-4 h-4" />
+          <CheckCircle2 className="w-5 h-5" />
           {submitting
-            ? 'Processing...'
+            ? 'Saving...'
             : markPaid
-            ? `Generate Bill • ${formatMoney(calc.grandTotal, sym)}`
-            : 'Send Order to Kitchen'}
+            ? `Make Bill • ${formatMoney(calc.grandTotal, sym)}`
+            : 'Send to Kitchen'}
         </button>
       </div>
     </div>
@@ -483,20 +600,20 @@ function PosPage() {
 
   return (
     <div className="flex flex-col lg:flex-row gap-4 lg:h-[calc(100vh-7rem)]">
-      {/* Menu Grid */}
+      {/* Fast One-Touch Menu Grid */}
       <div className="flex-1 flex flex-col min-w-0">
         <div className="flex flex-col sm:flex-row gap-2.5 mb-3">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
-              className="sd-input pl-10"
-              placeholder="Search menu items fast..."
+              className="sd-input pl-10 !py-2.5"
+              placeholder="Search any dish or drink..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           <Link to="/app/menu" className="sd-btn-secondary shrink-0 !text-xs">
-            <UtensilsCrossed className="w-4 h-4" /> Manage Menu
+            <UtensilsCrossed className="w-4 h-4 text-rose-500" /> Edit Menu
           </Link>
         </div>
 
@@ -505,19 +622,21 @@ function PosPage() {
           <button
             type="button"
             onClick={() => setActiveCategory('popular')}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 whitespace-nowrap transition ${
+            className={`px-4 py-2 rounded-full text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap border transition ${
               activeCategory === 'popular'
-                ? 'bg-brand-blue text-white'
-                : 'bg-navy-800 border border-subtle text-slate-300'
+                ? 'bg-amber-500 border-amber-500 text-white shadow-sm sd-keep-white'
+                : 'bg-white border-orange-100 text-slate-700 hover:border-amber-300'
             }`}
           >
-            <Flame className="w-3.5 h-3.5 text-amber-400" /> Popular
+            <Flame className="w-3.5 h-3.5" /> Popular
           </button>
           <button
             type="button"
             onClick={() => setActiveCategory('all')}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
-              activeCategory === 'all' ? 'bg-brand-blue text-white' : 'bg-navy-800 border border-subtle text-slate-300'
+            className={`px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap border transition ${
+              activeCategory === 'all'
+                ? 'bg-blue-600 border-blue-600 text-white shadow-sm sd-keep-white'
+                : 'bg-white border-orange-100 text-slate-700 hover:border-blue-300'
             }`}
           >
             All ({items.length})
@@ -527,10 +646,10 @@ function PosPage() {
               key={cat._id}
               type="button"
               onClick={() => setActiveCategory(cat._id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+              className={`px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap border transition ${
                 activeCategory === cat._id
-                  ? 'bg-brand-blue text-white'
-                  : 'bg-navy-800 border border-subtle text-slate-300'
+                  ? 'bg-blue-600 border-blue-600 text-white shadow-sm sd-keep-white'
+                  : 'bg-white border-orange-100 text-slate-700 hover:border-blue-300'
               }`}
             >
               {cat.name}
@@ -538,18 +657,18 @@ function PosPage() {
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto pr-1 pb-20 lg:pb-2">
+        <div className="flex-1 overflow-y-auto pr-1 pb-24 lg:pb-2">
           {loading ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 animate-pulse">
               {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="sd-card h-36" />
+                <div key={i} className="bg-white rounded-3xl h-36 border border-orange-100" />
               ))}
             </div>
           ) : items.length === 0 ? (
             <EmptyState
               icon={UtensilsCrossed}
-              title="Your menu is empty"
-              description="Add categories and menu items first so cashiers can generate bills."
+              title="No menu items yet"
+              description="Add your dishes first so cashiers can tap and make bills fast."
               action={
                 <Link to="/app/menu" className="sd-btn-primary">
                   Add Menu Items
@@ -557,153 +676,122 @@ function PosPage() {
               }
             />
           ) : filteredItems.length === 0 ? (
-            <EmptyState icon={Search} title="No matching items" description="Try another search term or category." />
+            <EmptyState icon={Search} title="No matching dishes" description="Try another name or category." />
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
-              {filteredItems.map((item) => (
-                <button
-                  key={item._id}
-                  type="button"
-                  onClick={() => handleItemClick(item)}
-                  className="sd-card-hover p-3 text-left flex flex-col justify-between group active:scale-[0.98]"
-                >
-                  <div>
-                    {item.image ? (
-                      <img
-                        src={resolveAssetUrl(item.image)}
-                        alt={item.name}
-                        className="w-full h-24 object-cover rounded-xl mb-2.5 border border-subtle"
-                      />
-                    ) : (
-                      <div className="w-full h-16 rounded-xl bg-navy-900 border border-subtle/60 flex items-center justify-center mb-2.5 text-slate-600 group-hover:text-brand-cyan transition">
-                        <UtensilsCrossed className="w-5 h-5" />
-                      </div>
+              {filteredItems.map((item) => {
+                const qty = getItemQtyInCart(item._id);
+                const dotColor =
+                  item.foodType === 'non_veg'
+                    ? 'bg-rose-500'
+                    : item.foodType === 'beverage'
+                    ? 'bg-sky-500'
+                    : 'bg-emerald-500';
+                return (
+                  <div
+                    key={item._id}
+                    onClick={() => quickAdd(item)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        quickAdd(item);
+                      }
+                    }}
+                    className={`relative select-none cursor-pointer rounded-3xl p-3 flex flex-col justify-between transition-all active:scale-[0.96] border-2 ${
+                      qty > 0
+                        ? 'bg-blue-50/70 border-blue-500 shadow-[0_8px_20px_rgba(37,99,235,0.14)]'
+                        : 'bg-white border-orange-100/90 shadow-[0_4px_14px_rgba(15,23,42,0.04)] hover:border-blue-300'
+                    }`}
+                  >
+                    {/* Live Qty Badge */}
+                    {qty > 0 && (
+                      <span className="absolute -top-2 -right-2 min-w-[28px] h-7 px-2 rounded-full bg-blue-600 text-white text-xs font-extrabold flex items-center justify-center shadow-md sd-keep-white">
+                        {qty}
+                      </span>
                     )}
-                    <div className="flex items-start gap-1.5">
-                      <span
-                        className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                          item.foodType === 'non_veg'
-                            ? 'bg-rose-500'
-                            : item.foodType === 'beverage'
-                            ? 'bg-sky-400'
-                            : 'bg-emerald-400'
-                        }`}
-                      />
-                      <h3 className="text-xs sm:text-sm font-bold text-white line-clamp-2 leading-tight">
-                        {item.name}
-                      </h3>
+
+                    <div>
+                      {item.image ? (
+                        <img
+                          src={resolveAssetUrl(item.image)}
+                          alt={item.name}
+                          className="w-full h-24 object-cover rounded-2xl mb-2.5 border border-orange-100"
+                        />
+                      ) : (
+                        <div className="w-full h-16 rounded-2xl bg-gradient-to-br from-orange-50 to-amber-50/50 border border-orange-100/80 flex items-center justify-center mb-2.5 text-orange-400">
+                          <UtensilsCrossed className="w-6 h-6" />
+                        </div>
+                      )}
+                      <div className="flex items-start gap-1.5">
+                        <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${dotColor}`} />
+                        <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 line-clamp-2 leading-tight">
+                          {item.name}
+                        </h3>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 mt-3">
+                      <span className="text-sm sm:text-base font-extrabold text-emerald-700">
+                        {formatMoney(item.price, sym)}
+                      </span>
+                      {qty > 0 ? (
+                        <div
+                          className="flex items-center gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => decrementItemFromCard(item._id)}
+                            className="w-7 h-7 rounded-xl bg-white border border-slate-300 text-slate-800 flex items-center justify-center hover:bg-slate-100"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => quickAdd(item)}
+                            className="w-7 h-7 rounded-xl bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 sd-keep-white"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-600 text-[11px] font-extrabold">
+                          + Add
+                        </span>
+                      )}
                     </div>
                   </div>
-                  <div className="flex items-center justify-between mt-3">
-                    <span className="text-sm font-extrabold text-brand-cyan">{formatMoney(item.price, sym)}</span>
-                    <span className="w-7 h-7 rounded-lg bg-brand-blue/15 text-brand-cyan flex items-center justify-center group-hover:bg-brand-blue group-hover:text-white transition">
-                      <Plus className="w-4 h-4" />
-                    </span>
-                  </div>
-                </button>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
       </div>
 
       {/* Desktop Cart Sidebar */}
-      <div className="hidden lg:flex w-96 shrink-0 sd-card overflow-hidden flex-col">{cartPanel}</div>
+      <div className="hidden lg:flex w-[390px] shrink-0 rounded-3xl border border-orange-100 shadow-[0_8px_28px_rgba(15,23,42,0.06)] overflow-hidden flex-col">
+        {cartPanel}
+      </div>
 
       {/* Mobile Floating Cart Bar */}
       <div className="lg:hidden fixed bottom-4 left-4 right-4 z-30">
         <button
           type="button"
           onClick={() => setMobileCartOpen(true)}
-          className="w-full sd-btn-primary !justify-between !py-3.5 shadow-glow"
+          className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-extrabold flex items-center justify-between shadow-xl sd-keep-white"
         >
           <span className="flex items-center gap-2">
-            <ShoppingCart className="w-4 h-4" />
-            <span>Bill ({cart.reduce((a, c) => a + c.quantity, 0)} items)</span>
+            <ShoppingCart className="w-5 h-5" />
+            <span>{totalItems} item{totalItems === 1 ? '' : 's'}</span>
           </span>
-          <span className="font-extrabold">{formatMoney(calc.grandTotal, sym)}</span>
+          <span>View Bill • {formatMoney(calc.grandTotal, sym)} →</span>
         </button>
       </div>
 
-      <Modal open={mobileCartOpen} onClose={() => setMobileCartOpen(false)} title="POS Checkout" size="md">
-        <div className="h-[72vh] flex flex-col">{cartPanel}</div>
-      </Modal>
-
-      {/* Variant & Add-on Modal */}
-      <Modal
-        open={Boolean(customizing)}
-        onClose={() => setCustomizing(null)}
-        title={customizing?.name || ''}
-        subtitle="Select variant & add-ons"
-        size="sm"
-      >
-        {customizing && (
-          <div className="space-y-4">
-            {customizing.variants?.length > 0 && (
-              <div>
-                <p className="sd-label">Variant</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {customizing.variants.map((v) => (
-                    <button
-                      key={v.name}
-                      type="button"
-                      onClick={() => setSelectedVariant(v.name)}
-                      className={`p-3 rounded-xl border text-left transition ${
-                        selectedVariant === v.name
-                          ? 'bg-brand-blue/20 border-brand-electric text-white'
-                          : 'bg-navy-900 border-subtle text-slate-300'
-                      }`}
-                    >
-                      <p className="text-xs font-bold">{v.name}</p>
-                      <p className="text-xs text-brand-cyan font-semibold mt-0.5">{formatMoney(v.price, sym)}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {customizing.addons?.length > 0 && (
-              <div>
-                <p className="sd-label">Add-ons</p>
-                <div className="space-y-2">
-                  {customizing.addons.map((a) => {
-                    const checked = selectedAddons.some((x) => x.name === a.name);
-                    return (
-                      <label
-                        key={a.name}
-                        className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer ${
-                          checked ? 'bg-brand-blue/15 border-brand-electric text-white' : 'bg-navy-900 border-subtle text-slate-300'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2 text-xs font-medium">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              setSelectedAddons((prev) =>
-                                checked ? prev.filter((x) => x.name !== a.name) : [...prev, a]
-                              )
-                            }
-                          />
-                          {a.name}
-                        </span>
-                        <span className="text-xs font-semibold text-brand-cyan">+{formatMoney(a.price, sym)}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => addToCart(customizing, selectedVariant, selectedAddons)}
-              className="sd-btn-primary w-full"
-            >
-              Add to Bill
-            </button>
-          </div>
-        )}
+      <Modal open={mobileCartOpen} onClose={() => setMobileCartOpen(false)} title="Bill Checkout" size="md">
+        <div className="h-[72vh] flex flex-col -m-5">{cartPanel}</div>
       </Modal>
 
       <ReceiptModal

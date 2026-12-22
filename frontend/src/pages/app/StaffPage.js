@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Edit3, Trash2, Users, Shield } from 'lucide-react';
+import { Plus, Edit3, Trash2, Users, Shield, KeyRound, Eye, EyeOff } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import Modal from '../../components/common/Modal';
 import StatusBadge from '../../components/common/StatusBadge';
 import { formatDateTime, getRoleLabel } from '../../utils/format';
+
+const DEFAULT_PERMS = {
+  manager: { manageMenu: true, viewReports: true, manageTables: true, manageOrders: true },
+  cashier: { manageMenu: false, viewReports: false, manageTables: true, manageOrders: true },
+  kitchen: { manageMenu: false, viewReports: false, manageTables: false, manageOrders: true },
+};
 
 function StaffPage() {
   const toast = useToast();
@@ -21,8 +27,14 @@ function StaffPage() {
     password: '',
     role: 'cashier',
     isActive: true,
-    permissions: { manageMenu: false, viewReports: false, manageTables: true, manageOrders: true },
+    permissions: { ...DEFAULT_PERMS.cashier },
   });
+
+  // Quick Reset Password modal
+  const [pwTarget, setPwTarget] = useState(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [savingPw, setSavingPw] = useState(false);
 
   const loadStaff = useCallback(async () => {
     try {
@@ -49,7 +61,7 @@ function StaffPage() {
       password: '',
       role: 'cashier',
       isActive: true,
-      permissions: { manageMenu: false, viewReports: false, manageTables: true, manageOrders: true },
+      permissions: { ...DEFAULT_PERMS.cashier },
     });
     setModalOpen(true);
   }
@@ -80,15 +92,35 @@ function StaffPage() {
       if (editing && !payload.password) delete payload.password;
       if (editing) {
         await api.put(`/staff/${editing.id}`, payload);
-        toast.success('Staff member updated.');
+        toast.success('Staff details & access saved!');
       } else {
         await api.post('/staff', payload);
-        toast.success('Staff account created.');
+        toast.success('Staff account created!');
       }
       setModalOpen(false);
       loadStaff();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save staff member.');
+    }
+  }
+
+  async function handleQuickPasswordReset(e) {
+    e.preventDefault();
+    if (!pwTarget) return;
+    if (newPassword.length < 8) {
+      toast.error('Password must be at least 8 characters.');
+      return;
+    }
+    setSavingPw(true);
+    try {
+      await api.put(`/staff/${pwTarget.id}`, { password: newPassword });
+      toast.success(`Password updated for ${pwTarget.name}!`);
+      setPwTarget(null);
+      setNewPassword('');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not update password.');
+    } finally {
+      setSavingPw(false);
     }
   }
 
@@ -104,12 +136,12 @@ function StaffPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-white">Staff & Role Permissions</h1>
-          <p className="text-sm text-slate-400">
-            Active accounts: <strong className="text-white">{staff.filter((s) => s.isActive).length}</strong> / {limit} plan limit
+          <h1 className="text-2xl font-extrabold text-slate-900">Staff & Access Control</h1>
+          <p className="text-sm text-slate-500">
+            Active staff: <strong className="text-slate-900">{staff.filter((s) => s.isActive).length}</strong> / {limit} plan limit. Change passwords & control access anytime.
           </p>
         </div>
         <button type="button" onClick={openAdd} className="sd-btn-primary">
@@ -117,75 +149,177 @@ function StaffPage() {
         </button>
       </div>
 
-      {/* Role Summary Cards */}
+      {/* Role Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { role: 'Owner', desc: 'Full workspace, staff, reports & billing' },
-          { role: 'Manager', desc: 'Operations, orders, tables & allowed modules' },
-          { role: 'Cashier', desc: 'Fast POS billing, orders & tables' },
-          { role: 'Kitchen Staff', desc: 'Kitchen Display & order prep updates' },
+          { role: 'Owner', desc: 'Full control over restaurant, staff & billing', cls: 'bg-blue-50 border-blue-200 text-blue-700' },
+          { role: 'Manager', desc: 'Operations, orders, tables, menu & reports', cls: 'bg-violet-50 border-violet-200 text-violet-700' },
+          { role: 'Cashier', desc: 'Fast POS billing, orders & tables', cls: 'bg-emerald-50 border-emerald-200 text-emerald-700' },
+          { role: 'Kitchen Staff', desc: 'Kitchen screen & order status updates', cls: 'bg-amber-50 border-amber-200 text-amber-700' },
         ].map((r) => (
-          <div key={r.role} className="sd-card p-3.5">
-            <p className="text-xs font-bold text-brand-cyan flex items-center gap-1.5">
+          <div key={r.role} className={`rounded-2xl border p-4 ${r.cls}`}>
+            <p className="text-xs font-extrabold flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5" /> {r.role}
             </p>
-            <p className="text-[11px] text-slate-400 mt-1">{r.desc}</p>
+            <p className="text-xs text-slate-600 mt-1">{r.desc}</p>
           </div>
         ))}
       </div>
 
-      <div className="sd-card overflow-hidden">
-        {loading ? (
-          <div className="h-48 animate-pulse" />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="text-[11px] uppercase tracking-wider text-slate-400 border-b border-subtle bg-navy-900/60">
-                  <th className="px-4 py-3">Staff Member</th>
-                  <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Last Login</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-subtle/60">
-                {staff.map((m) => (
-                  <tr key={m.id} className="hover:bg-white/[0.02]">
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-white flex items-center gap-2">
-                        <Users className="w-4 h-4 text-slate-500" /> {m.name}
-                      </p>
-                      <p className="text-xs text-slate-400">{m.email}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="text-xs font-semibold text-brand-cyan uppercase">{getRoleLabel(m.role)}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={m.isActive ? 'active' : 'suspended'} label={m.isActive ? 'Active' : 'Inactive'} />
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-400">{m.lastLoginAt ? formatDateTime(m.lastLoginAt) : 'Never'}</td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex gap-1.5">
-                        <button type="button" onClick={() => openEdit(m)} className="sd-btn-secondary !py-1.5 !px-2.5 !text-xs">
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        {m.role !== 'owner' && (
-                          <button type="button" onClick={() => handleDelete(m)} className="sd-btn-danger !py-1.5 !px-2.5 !text-xs">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {/* Staff Cards List */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="bg-white rounded-3xl h-36 border border-orange-100" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {staff.map((m) => (
+            <div
+              key={m.id}
+              className="bg-white rounded-3xl border border-orange-100 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-sky-400 text-white font-extrabold text-base flex items-center justify-center shrink-0 uppercase sd-keep-white">
+                    {(m.name || 'S').slice(0, 1)}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-extrabold text-slate-900 truncate flex items-center gap-2">
+                      {m.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 truncate">{m.email}</p>
+                    <p className="text-[11px] font-bold text-blue-600 uppercase mt-0.5">{getRoleLabel(m.role)}</p>
+                  </div>
+                </div>
+                <StatusBadge status={m.isActive ? 'active' : 'suspended'} label={m.isActive ? 'Active' : 'Off'} />
+              </div>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Staff Member' : 'Add Staff Member'} size="md">
+              {/* Clear Access Pills */}
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Allowed Access</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {m.role === 'owner' ? (
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                      Full Admin Access
+                    </span>
+                  ) : (
+                    <>
+                      {m.permissions?.manageOrders && (
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          Orders / KDS
+                        </span>
+                      )}
+                      {m.permissions?.manageTables && (
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-violet-50 text-violet-700 border border-violet-200">
+                          Tables
+                        </span>
+                      )}
+                      {m.permissions?.manageMenu && (
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                          Menu Edit
+                        </span>
+                      )}
+                      {m.permissions?.viewReports && (
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Reports
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                <span className="text-[11px] text-slate-400">
+                  Last login: {m.lastLoginAt ? formatDateTime(m.lastLoginAt) : 'Never'}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPwTarget(m);
+                      setNewPassword('');
+                      setShowNewPw(false);
+                    }}
+                    className="sd-btn-secondary !py-1.5 !px-3 !text-xs !border-amber-200 !bg-amber-50 !text-amber-800 hover:!bg-amber-100"
+                    title="Change Password"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" /> Password
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(m)}
+                    className="sd-btn-secondary !py-1.5 !px-3 !text-xs"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" /> Access
+                  </button>
+                  {m.role !== 'owner' && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(m)}
+                      className="sd-btn-danger !py-1.5 !px-2.5 !text-xs"
+                      title="Delete staff"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Quick Change Password Modal */}
+      <Modal
+        open={Boolean(pwTarget)}
+        onClose={() => setPwTarget(null)}
+        title={`Change Password — ${pwTarget?.name || ''}`}
+        subtitle={`Login email: ${pwTarget?.email || ''}`}
+        size="sm"
+      >
+        <form onSubmit={handleQuickPasswordReset} className="space-y-4">
+          <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+            For security, existing passwords cannot be viewed — set a fresh password below and share it with {pwTarget?.name}.
+          </div>
+          <div>
+            <label className="sd-label">New Password *</label>
+            <div className="relative">
+              <input
+                required
+                minLength={8}
+                type={showNewPw ? 'text' : 'password'}
+                className="sd-input pr-10"
+                placeholder="Minimum 8 characters"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPw((s) => !s)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                {showNewPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+          <button type="submit" disabled={savingPw} className="sd-btn-primary w-full !py-3">
+            <KeyRound className="w-4 h-4" />
+            {savingPw ? 'Updating Password...' : 'Save New Password'}
+          </button>
+        </form>
+      </Modal>
+
+      {/* Add / Edit Access Modal */}
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? `Edit Access — ${editing.name}` : 'Add Staff Member'}
+        subtitle="Choose role and exactly which panels this person can use"
+        size="md"
+      >
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
@@ -207,22 +341,35 @@ function StaffPage() {
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
               />
             </div>
-            <div>
-              <label className="sd-label">{editing ? 'New Password (Optional)' : 'Password *'}</label>
-              <input
-                required={!editing}
-                minLength={8}
-                type="password"
-                className="sd-input"
-                placeholder="Min 8 chars"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
-            </div>
+            {!editing && (
+              <div>
+                <label className="sd-label">Password *</label>
+                <input
+                  required
+                  minLength={8}
+                  type="password"
+                  className="sd-input"
+                  placeholder="Min 8 characters"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                />
+              </div>
+            )}
             {editing?.role !== 'owner' && (
               <div>
                 <label className="sd-label">Role</label>
-                <select className="sd-input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                <select
+                  className="sd-input"
+                  value={form.role}
+                  onChange={(e) => {
+                    const nextRole = e.target.value;
+                    setForm({
+                      ...form,
+                      role: nextRole,
+                      permissions: { ...(DEFAULT_PERMS[nextRole] || DEFAULT_PERMS.cashier) },
+                    });
+                  }}
+                >
                   <option value="manager">Manager</option>
                   <option value="cashier">Cashier</option>
                   <option value="kitchen">Kitchen Staff</option>
@@ -231,19 +378,22 @@ function StaffPage() {
             )}
           </div>
 
-          {form.role === 'manager' && (
-            <div className="p-3.5 rounded-xl bg-navy-900 border border-subtle space-y-2">
-              <p className="sd-label !mb-1">Manager Permissions (Enforced on Backend)</p>
-              <div className="grid grid-cols-2 gap-2 text-xs text-slate-300">
+          {editing?.role !== 'owner' && (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <p className="sd-label !mb-0 flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-blue-600" /> Panel Permissions (Backend Enforced)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs font-bold text-slate-700">
                 {[
-                  { key: 'manageMenu', label: 'Manage Menu' },
+                  { key: 'manageOrders', label: 'Manage Orders & KDS' },
+                  { key: 'manageTables', label: 'Manage Tables & QR' },
+                  { key: 'manageMenu', label: 'Add / Edit Menu Items' },
                   { key: 'viewReports', label: 'View Sales Reports' },
-                  { key: 'manageTables', label: 'Manage Tables' },
-                  { key: 'manageOrders', label: 'Manage Orders' },
                 ].map((p) => (
-                  <label key={p.key} className="flex items-center gap-2 cursor-pointer">
+                  <label key={p.key} className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer">
                     <input
                       type="checkbox"
+                      className="w-4 h-4 accent-blue-600"
                       checked={form.permissions[p.key]}
                       onChange={(e) =>
                         setForm({ ...form, permissions: { ...form.permissions, [p.key]: e.target.checked } })
@@ -257,14 +407,19 @@ function StaffPage() {
           )}
 
           {editing?.role !== 'owner' && (
-            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-              <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
-              Account active (can sign in)
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                className="w-4 h-4 accent-blue-600"
+                checked={form.isActive}
+                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+              />
+              Account active (allowed to log in)
             </label>
           )}
 
-          <button type="submit" className="sd-btn-primary w-full">
-            {editing ? 'Save Changes' : 'Create Staff Account'}
+          <button type="submit" className="sd-btn-primary w-full !py-3">
+            {editing ? 'Save Access Changes' : 'Create Staff Account'}
           </button>
         </form>
       </Modal>

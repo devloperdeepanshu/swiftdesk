@@ -7,28 +7,26 @@ function normalizePermissions(role, raw = {}) {
   if (role === 'owner') {
     return { manageMenu: true, viewReports: true, manageTables: true, manageOrders: true };
   }
-  if (role === 'manager') {
+  const hasExplicit =
+    raw &&
+    typeof raw === 'object' &&
+    ['manageMenu', 'viewReports', 'manageTables', 'manageOrders'].some((k) => k in raw);
+
+  if (hasExplicit) {
     return {
-      manageMenu: raw.manageMenu !== false,
-      viewReports: raw.viewReports !== false,
-      manageTables: raw.manageTables !== false,
-      manageOrders: raw.manageOrders !== false,
+      manageMenu: Boolean(raw.manageMenu),
+      viewReports: Boolean(raw.viewReports),
+      manageTables: Boolean(raw.manageTables),
+      manageOrders: Boolean(raw.manageOrders),
     };
+  }
+  if (role === 'manager') {
+    return { manageMenu: true, viewReports: true, manageTables: true, manageOrders: true };
   }
   if (role === 'cashier') {
-    return {
-      manageMenu: false,
-      viewReports: false,
-      manageTables: true,
-      manageOrders: true,
-    };
+    return { manageMenu: false, viewReports: false, manageTables: true, manageOrders: true };
   }
-  return {
-    manageMenu: false,
-    viewReports: false,
-    manageTables: false,
-    manageOrders: true,
-  };
+  return { manageMenu: false, viewReports: false, manageTables: false, manageOrders: true };
 }
 
 async function listStaff(req, res, next) {
@@ -158,12 +156,14 @@ async function updateStaff(req, res, next) {
       }
     }
 
+    let passwordChanged = false;
     if (req.body.password) {
       const pw = String(req.body.password);
       if (pw.length < 8) {
         return res.status(400).json({ success: false, message: 'Password must be at least 8 characters.' });
       }
       staffMember.passwordHash = await bcrypt.hash(pw, 12);
+      passwordChanged = true;
     }
 
     await staffMember.save();
@@ -173,10 +173,10 @@ async function updateStaff(req, res, next) {
       actorType: 'user',
       actorId: req.user._id,
       actorName: req.user.name,
-      action: 'STAFF_UPDATED',
+      action: passwordChanged ? 'STAFF_PASSWORD_CHANGED' : 'STAFF_UPDATED',
       entity: 'User',
       entityId: staffMember._id,
-      details: { role: staffMember.role, isActive: staffMember.isActive },
+      details: { role: staffMember.role, isActive: staffMember.isActive, passwordChanged },
       ipAddress: req.ip,
     });
 

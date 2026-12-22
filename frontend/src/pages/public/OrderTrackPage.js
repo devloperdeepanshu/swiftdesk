@@ -10,9 +10,9 @@ import { formatDateTime, formatMoney } from '../../utils/format';
 
 const STEPS = [
   { key: 'pending', label: 'Order Received', icon: Clock },
-  { key: 'accepted', label: 'Accepted', icon: CheckCircle2 },
-  { key: 'preparing', label: 'Preparing in Kitchen', icon: ChefHat },
-  { key: 'ready', label: 'Ready to Serve', icon: BellRing },
+  { key: 'accepted', label: 'Accepted by Kitchen', icon: CheckCircle2 },
+  { key: 'preparing', label: 'Cooking Fresh Now', icon: ChefHat },
+  { key: 'ready', label: 'Ready to Serve!', icon: BellRing },
   { key: 'completed', label: 'Completed', icon: Sparkles },
 ];
 
@@ -43,14 +43,14 @@ function OrderTrackPage() {
     };
   }, [trackingToken]);
 
-  if (loading) return <LoadingScreen label="Loading live order status..." />;
+  if (loading) return <LoadingScreen label="Checking your order status..." />;
 
   if (error || !order) {
     return (
-      <div className="min-h-screen bg-navy-950 flex flex-col items-center justify-center p-6 text-center">
-        <SwiftDeskLogo size="md" stacked />
-        <h1 className="text-xl font-bold text-white mt-6">Order Not Found</h1>
-        <p className="text-sm text-slate-400 mt-2">{error}</p>
+      <div className="sd-light min-h-screen flex flex-col items-center justify-center p-6 text-center">
+        <SwiftDeskLogo size="md" stacked theme="light" />
+        <h1 className="text-xl font-extrabold text-slate-900 mt-6">Order Not Found</h1>
+        <p className="text-sm text-slate-500 mt-2">{error}</p>
       </div>
     );
   }
@@ -59,25 +59,25 @@ function OrderTrackPage() {
   const currentIdx = STEPS.findIndex((s) => s.key === order.status);
 
   return (
-    <div className="min-h-screen bg-navy-950 px-4 py-8">
+    <div className="sd-light min-h-screen px-4 py-8">
       <div className="max-w-lg mx-auto space-y-5">
         <div className="flex justify-center">
-          <SwiftDeskLogo size="sm" />
+          <SwiftDeskLogo size="sm" theme="light" />
         </div>
 
-        <div className="sd-card p-6 border-brand-blue/30 shadow-glow">
+        <div className="bg-white rounded-3xl border border-orange-100 p-6 shadow-[0_8px_28px_rgba(15,23,42,0.06)]">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs text-slate-400">{order.restaurant?.name}</p>
-              <h1 className="text-xl font-extrabold text-white mt-0.5">{order.orderNumber}</h1>
-              {order.tableNumber && (
-                <p className="text-xs font-semibold text-brand-cyan mt-0.5">Table {order.tableNumber}</p>
-              )}
+              <p className="text-xs font-semibold text-slate-500">{order.restaurant?.name}</p>
+              <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5">
+                {order.tableNumber ? `Table ${order.tableNumber}` : 'Your Order'}
+              </h1>
+              <p className="text-xs font-semibold text-slate-400 mt-0.5">#{order.orderNumber}</p>
             </div>
             <StatusBadge status={order.status} />
           </div>
 
-          <p className="text-[11px] text-slate-500 mt-2">Placed {formatDateTime(order.createdAt)}</p>
+          <p className="text-xs text-slate-400 mt-2">Placed {formatDateTime(order.createdAt)}</p>
 
           {order.status !== 'cancelled' ? (
             <div className="mt-6 space-y-3">
@@ -88,43 +88,43 @@ function OrderTrackPage() {
                 return (
                   <div
                     key={step.key}
-                    className={`flex items-center gap-3.5 p-3 rounded-xl border transition ${
+                    className={`flex items-center gap-3.5 p-3.5 rounded-2xl border-2 transition ${
                       active
-                        ? 'bg-brand-blue/15 border-brand-electric text-white'
+                        ? 'bg-blue-50 border-blue-500 text-blue-900'
                         : done
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-                        : 'bg-navy-900/60 border-subtle text-slate-500'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-slate-50 border-slate-100 text-slate-400'
                     }`}
                   >
-                    <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-brand-cyan animate-pulse' : ''}`} />
-                    <span className="text-sm font-semibold">{step.label}</span>
+                    <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-blue-600 animate-pulse' : ''}`} />
+                    <span className="text-sm font-extrabold">{step.label}</span>
                   </div>
                 );
               })}
             </div>
           ) : (
-            <div className="mt-5 p-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-sm text-rose-200">
-              This order was cancelled. Please speak with restaurant staff if you have questions.
+            <div className="mt-5 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-700">
+              This order was cancelled. Please ask restaurant staff for help.
             </div>
           )}
         </div>
 
-        <div className="sd-card p-5 space-y-3">
-          <h2 className="text-sm font-bold text-white uppercase tracking-wider">Order Summary</h2>
+        <div className="bg-white rounded-3xl border border-orange-100 p-5 shadow-sm space-y-3">
+          <h2 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider">Order Summary</h2>
           <div className="space-y-2 text-sm">
             {(order.items || []).map((item, idx) => (
-              <div key={idx} className="flex justify-between gap-2 text-slate-300">
-                <span>
-                  {item.quantity}x {item.name}
+              <div key={idx} className="flex justify-between gap-2 text-slate-700">
+                <span className="font-semibold">
+                  {item.quantity}× {item.name}
                   {item.variantName ? ` (${item.variantName})` : ''}
                 </span>
-                <span className="font-semibold text-white">{formatMoney(item.lineTotal, sym)}</span>
+                <span className="font-extrabold text-slate-900">{formatMoney(item.lineTotal, sym)}</span>
               </div>
             ))}
           </div>
-          <div className="border-t border-subtle pt-3 flex justify-between text-base font-extrabold text-white">
+          <div className="border-t border-slate-100 pt-3 flex justify-between text-base font-extrabold text-slate-900">
             <span>Total</span>
-            <span className="text-brand-cyan">{formatMoney(order.grandTotal, sym)}</span>
+            <span className="text-emerald-600">{formatMoney(order.grandTotal, sym)}</span>
           </div>
         </div>
       </div>

@@ -22,27 +22,27 @@ function AppLayout({ children }) {
       (trialDaysLeft !== null && trialDaysLeft <= 0));
 
   return (
-    <div className="min-h-screen flex bg-navy-950 text-slate-100">
+    <div className="sd-light min-h-screen flex text-slate-800">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="flex-1 flex flex-col lg:pl-64 min-w-0">
         <Topbar onOpenMenu={() => setSidebarOpen(true)} />
         {isExpired && user?.role === 'owner' && (
-          <div className="bg-rose-500/15 border-b border-rose-500/30 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-200">
-            <span className="flex items-center gap-2 font-medium">
-              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-              Your SwiftDesk subscription or free trial has ended. Upgrade to keep billing uninterrupted.
+          <div className="bg-rose-50 border-b border-rose-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800">
+            <span className="flex items-center gap-2 font-semibold">
+              <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+              Your free trial or subscription has ended. Upgrade to keep billing uninterrupted.
             </span>
-            <Link to="/app/subscription" className="underline font-bold text-white hover:text-brand-cyan">
-              Manage Subscription
+            <Link to="/app/subscription" className="underline font-extrabold text-rose-700 hover:text-rose-900">
+              Manage Plan
             </Link>
           </div>
         )}
         {!isExpired && trialDaysLeft !== null && trialDaysLeft <= 5 && user?.role === 'owner' && (
-          <div className="bg-brand-blue/15 border-b border-brand-blue/30 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-200">
-            <span>
-              Free trial ends in <strong>{trialDaysLeft}</strong> day{trialDaysLeft === 1 ? '' : 's'}.
+          <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800">
+            <span className="font-medium">
+              Your free trial ends in <strong>{trialDaysLeft}</strong> day{trialDaysLeft === 1 ? '' : 's'}.
             </span>
-            <Link to="/app/subscription" className="font-semibold text-brand-cyan hover:underline">
+            <Link to="/app/subscription" className="font-bold text-blue-600 hover:underline">
               View Plans
             </Link>
           </div>

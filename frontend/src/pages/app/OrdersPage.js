@@ -163,12 +163,11 @@ function OrdersPage() {
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-base font-extrabold text-white">{order.orderNumber}</h3>
-                      <p className="text-[11px] text-slate-400">
-                        {getOrderTypeLabel(order.orderType)}
-                        {order.tableNumber ? ` • Table ${order.tableNumber}` : ''}
-                        {' • '}
-                        {formatDateTime(order.createdAt)}
+                      <h3 className="text-lg font-extrabold text-slate-900">
+                        {order.tableNumber ? `Table ${order.tableNumber}` : getOrderTypeLabel(order.orderType)}
+                      </h3>
+                      <p className="text-[11px] font-semibold text-slate-500">
+                        {getOrderTypeLabel(order.orderType)} · #{order.orderNumber} · {formatDateTime(order.createdAt)}
                       </p>
                     </div>
                     <StatusBadge status={order.status} />
@@ -194,7 +193,7 @@ function OrdersPage() {
                   </div>
 
                   {order.notes && (
-                    <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1.5 mt-2">
+                    <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 mt-2">
                       Note: {order.notes}
                     </p>
                   )}
