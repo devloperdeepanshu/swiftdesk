@@ -1,0 +1,43 @@
+const path = require('path');
+const dotenv = require('dotenv');
+
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+const env = {
+  port: parseInt(process.env.PORT || '5000', 10),
+  nodeEnv: process.env.NODE_ENV || 'development',
+  isProd: process.env.NODE_ENV === 'production',
+  mongodbUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/swiftdesk',
+  useInMemoryDb: process.env.USE_IN_MEMORY_DB === 'true',
+  jwtSecret: process.env.JWT_SECRET || 'unsafe_dev_secret_change_me',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  superAdminJwtSecret: process.env.SUPER_ADMIN_JWT_SECRET || 'unsafe_dev_sa_secret_change_me',
+  superAdminJwtExpiresIn: process.env.SUPER_ADMIN_JWT_EXPIRES_IN || '1d',
+  clientUrl: process.env.CLIENT_URL || 'http://localhost:3000',
+  corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+  razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
+  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+  superAdminEmail: process.env.SUPER_ADMIN_EMAIL || 'admin@swiftdesk.in',
+  superAdminPassword: process.env.SUPER_ADMIN_PASSWORD || 'SwiftDeskAdmin@2026!',
+  superAdminName: process.env.SUPER_ADMIN_NAME || 'SwiftDesk Platform Admin',
+  uploadDir: process.env.UPLOAD_DIR || 'uploads',
+  maxUploadMb: parseInt(process.env.MAX_UPLOAD_MB || '5', 10),
+};
+
+if (env.isProd) {
+  if (!process.env.JWT_SECRET || !process.env.SUPER_ADMIN_JWT_SECRET) {
+    throw new Error('JWT_SECRET and SUPER_ADMIN_JWT_SECRET must be set in production.');
+  }
+  if (!process.env.MONGODB_URI) {
+    throw new Error('MONGODB_URI must be set in production.');
+  }
+  if (env.useInMemoryDb) {
+    throw new Error('USE_IN_MEMORY_DB cannot be enabled in production.');
+  }
+}
+
+module.exports = env;

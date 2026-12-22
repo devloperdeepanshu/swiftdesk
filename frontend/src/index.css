@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: #020612;
+    color: #f1f5f9;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 12% -5%, rgba(22, 119, 255, 0.16), transparent 38%),
+      radial-gradient(circle at 90% 8%, rgba(0, 194, 255, 0.09), transparent 32%),
+      #020612;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #050c1b;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #172c52;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #1d8aff;
+  }
+}
+
+@layer components {
+  .sd-card {
+    @apply bg-navy-800/80 border border-subtle rounded-2xl backdrop-blur-sm;
+  }
+  .sd-card-hover {
+    @apply sd-card transition-all duration-200 hover:border-brand-blue/40 hover:bg-navy-700/70;
+  }
+  .sd-input {
+    @apply w-full bg-navy-900/90 border border-navy-600/80 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-brand-electric focus:ring-2 focus:ring-brand-blue/25 transition;
+  }
+  .sd-label {
+    @apply block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5;
+  }
+  .sd-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-blue to-brand-electric hover:from-brand-bright hover:to-brand-cyan text-white font-semibold text-sm px-4 py-2.5 shadow-glow-sm transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .sd-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-navy-700/80 hover:bg-navy-600 border border-subtle text-slate-100 font-medium text-sm px-4 py-2.5 transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .sd-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-medium text-sm px-4 py-2.5 transition-all duration-200 disabled:opacity-50;
+  }
+  .sd-btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl hover:bg-white/5 text-slate-300 hover:text-white font-medium text-sm px-3 py-2 transition;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #swiftdesk-printable-receipt,
+  #swiftdesk-printable-receipt * {
+    visibility: visible;
+  }
+  #swiftdesk-printable-receipt {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 80mm;
+    background: white !important;
+    color: black !important;
+    box-shadow: none !important;
+  }
+}

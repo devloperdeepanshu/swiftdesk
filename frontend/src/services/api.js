@@ -1,0 +1,45 @@
+import axios from 'axios';
+
+export const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+export const ASSET_URL = process.env.REACT_APP_ASSET_URL || 'http://localhost:5000';
+export const SOCKET_URL = process.env.REACT_APP_SOCKET_URL || 'http://localhost:5000';
+
+const api = axios.create({
+  baseURL: API_URL,
+  timeout: 20000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('swiftdesk_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401 && !window.location.pathname.startsWith('/super-admin')) {
+      const publicPaths = ['/', '/login', '/register', '/forgot-password', '/reset-password'];
+      const isQr = window.location.pathname.startsWith('/m/') || window.location.pathname.startsWith('/track/');
+      if (!publicPaths.includes(window.location.pathname) && !isQr) {
+        localStorage.removeItem('swiftdesk_token');
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
+export function resolveAssetUrl(path) {
+  if (!path) return '';
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+    return path;
+  }
+  return `${ASSET_URL}${path.startsWith('/') ? '' : '/'}${path}`;
+}
+
+export default api;

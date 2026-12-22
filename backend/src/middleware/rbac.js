@@ -1,0 +1,89 @@
+/**
+ * Role-based access control & SaaS plan module/limit enforcement.
+ */
+function requireRoles(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ success: false, message: 'Authentication required.' });
+    }
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'You do not have permission to perform this action.',
+      });
+    }
+    next();
+  };
+}
+
+function requirePermission(permissionKey, fallbackRoles = ['owner']) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ success: false, message: 'Authentication required.' });
+    }
+    if (fallbackRoles.includes(req.user.role)) {
+      return next();
+    }
+    if (req.user.role === 'manager' && req.user.permissions?.[permissionKey]) {
+      return next();
+    }
+    return res.status(403).json({
+      success: false,
+      message: 'You do not have permission to access this resource.',
+    });
+  };
+}
+
+function requireActiveSubscription(req, res, next) {
+  const sub = req.subscription;
+  if (!sub) {
+    return next();
+  }
+  const now = new Date();
+  if (sub.status === 'trial' && sub.trialEndAt && new Date(sub.trialEndAt) < now) {
+    return res.status(402).json({
+      success: false,
+      code: 'SUBSCRIPTION_EXPIRED',
+      message: 'Your free trial has ended. Please upgrade your subscription plan to continue.',
+    });
+  }
+  if (sub.status === 'expired' || sub.status === 'cancelled') {
+    return res.status(402).json({
+      success: false,
+      code: 'SUBSCRIPTION_EXPIRED',
+      message: 'Your subscription is inactive or expired. Please renew your plan to continue.',
+    });
+  }
+  if (sub.status === 'active' && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) < now) {
+    return res.status(402).json({
+      success: false,
+      code: 'SUBSCRIPTION_EXPIRED',
+      message: 'Your subscription period has ended. Please renew your plan to continue.',
+    });
+  }
+  next();
+}
+
+function requireModule(moduleKey) {
+  return (req, res, next) => {
+    const sub = req.subscription;
+    if (!sub || !sub.modulesSnapshot) {
+      return next();
+    }
+    if (sub.modulesSnapshot[moduleKey] === false) {
+      return res.status(403).json({
+        success: false,
+        code: 'MODULE_LOCKED',
+        message: `Your current plan (${sub.planName}) does not include the "${moduleKey}" module. Please upgrade your plan.`,
+      });
+    }
+    next();
+  };
+}
+
+module.exports = {
+  requireRoles,
+  requirePermission,
+  requireActiveSubscription,
+  requireModule,
+};
