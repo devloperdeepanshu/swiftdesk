@@ -48,7 +48,7 @@ function SettingsPage() {
     try {
       const fd = new FormData();
       fd.append('image', file);
-      const res = await api.post('/uploads/image', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const res = await api.post('/uploads/image?folder=logo', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
       setForm((prev) => ({ ...prev, logo: res.data.data.url }));
       toast.success('Logo uploaded.');
     } catch (err) {

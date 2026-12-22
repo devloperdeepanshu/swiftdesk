@@ -61,7 +61,7 @@ function OnboardingPage() {
     try {
       const fd = new FormData();
       fd.append('image', file);
-      const res = await api.post('/uploads/image', fd, {
+      const res = await api.post('/uploads/image?folder=logo', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setForm((prev) => ({ ...prev, logo: res.data.data.url }));

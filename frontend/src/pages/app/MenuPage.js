@@ -117,7 +117,7 @@ function MenuPage() {
     try {
       const fd = new FormData();
       fd.append('image', file);
-      const res = await api.post('/uploads/image', fd, {
+      const res = await api.post('/uploads/image?folder=menu', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setItemForm((prev) => ({ ...prev, image: res.data.data.url }));
