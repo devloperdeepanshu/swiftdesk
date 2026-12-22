@@ -40,7 +40,7 @@ const subscriptionPaymentSchema = new mongoose.Schema(
 
 subscriptionPaymentSchema.index(
   { gatewayPaymentId: 1 },
-  { unique: true, partialFilterExpression: { gatewayPaymentId: { $type: 'string', $ne: '' } } }
+  { unique: true, partialFilterExpression: { gatewayPaymentId: { $type: 'string', $gt: '' } } }
 );
 
 module.exports = mongoose.model('SubscriptionPayment', subscriptionPaymentSchema);

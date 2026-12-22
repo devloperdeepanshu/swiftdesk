@@ -178,8 +178,19 @@ async function activatePaidSubscription(paymentRecord) {
   if (!plan || !sub) return null;
 
   const now = new Date();
+
+  // The browser callback and the webhook can arrive together; only one may apply the payment.
+  const claimed = await SubscriptionPayment.updateOne(
+    { _id: paymentRecord._id, status: { $ne: 'paid' } },
+    { status: 'paid', paidAt: now }
+  );
+  if (claimed.modifiedCount === 0) return sub;
+
+  // Renewing the same plan early keeps the days already paid for.
+  const remaining =
+    sub.status === 'active' && sub.planCode === plan.code && sub.currentPeriodEnd > now ? sub.currentPeriodEnd : now;
   const durationDays = paymentRecord.billingCycle === 'yearly' ? 365 : 30;
-  const periodEnd = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+  const periodEnd = new Date(remaining.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
   sub.planId = plan._id;
   sub.planCode = plan.code;
