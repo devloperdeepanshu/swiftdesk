@@ -1,12 +1,21 @@
 import axios from 'axios';
 
-export const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
-export const ASSET_URL = process.env.REACT_APP_ASSET_URL || 'http://localhost:5000';
-export const SOCKET_URL = process.env.REACT_APP_SOCKET_URL || 'http://localhost:5000';
+const LIVE_BACKEND_URL = 'https://swiftdesk-server.onrender.com';
+const LOCAL_BACKEND_URL = 'http://localhost:5000';
+
+const isLocalhost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+const DEFAULT_BASE = isLocalhost ? LOCAL_BACKEND_URL : LIVE_BACKEND_URL;
+
+export const ASSET_URL = (process.env.REACT_APP_ASSET_URL || DEFAULT_BASE).replace(/\/+$/, '');
+export const SOCKET_URL = (process.env.REACT_APP_SOCKET_URL || DEFAULT_BASE).replace(/\/+$/, '');
+export const API_URL = (process.env.REACT_APP_API_URL || `${DEFAULT_BASE}/api`).replace(/\/+$/, '');
 
 const api = axios.create({
   baseURL: API_URL,
-  timeout: 20000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },

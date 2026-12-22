@@ -3,6 +3,30 @@ const dotenv = require('dotenv');
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+const DEFAULT_LIVE_FRONTEND = 'https://swiftdesk-oxa9.onrender.com';
+const DEFAULT_CORS_ORIGINS = [
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  DEFAULT_LIVE_FRONTEND,
+];
+
+function normalizeOrigin(origin) {
+  return String(origin || '').trim().replace(/\/+$/, '');
+}
+
+const configuredOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
+const mergedCorsOrigins = Array.from(
+  new Set([
+    ...DEFAULT_CORS_ORIGINS,
+    ...(process.env.CLIENT_URL ? [normalizeOrigin(process.env.CLIENT_URL)] : []),
+    ...configuredOrigins,
+  ])
+);
+
 const env = {
   port: parseInt(process.env.PORT || '5000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -13,11 +37,10 @@ const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   superAdminJwtSecret: process.env.SUPER_ADMIN_JWT_SECRET || 'unsafe_dev_sa_secret_change_me',
   superAdminJwtExpiresIn: process.env.SUPER_ADMIN_JWT_EXPIRES_IN || '1d',
-  clientUrl: process.env.CLIENT_URL || 'http://localhost:3000',
-  corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean),
+  clientUrl: normalizeOrigin(
+    process.env.CLIENT_URL || (process.env.NODE_ENV === 'production' ? DEFAULT_LIVE_FRONTEND : 'http://localhost:3000')
+  ),
+  corsOrigins: mergedCorsOrigins,
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
@@ -27,6 +50,14 @@ const env = {
   uploadDir: process.env.UPLOAD_DIR || 'uploads',
   maxUploadMb: parseInt(process.env.MAX_UPLOAD_MB || '5', 10),
 };
+
+function isOriginAllowed(origin) {
+  if (!origin) return true;
+  const clean = normalizeOrigin(origin);
+  if (env.corsOrigins.includes(clean)) return true;
+  if (clean.startsWith('http://localhost:') || clean.startsWith('http://127.0.0.1:')) return true;
+  return false;
+}
 
 if (env.isProd) {
   if (!process.env.JWT_SECRET || !process.env.SUPER_ADMIN_JWT_SECRET) {
@@ -40,4 +71,5 @@ if (env.isProd) {
   }
 }
 
+env.isOriginAllowed = isOriginAllowed;
 module.exports = env;

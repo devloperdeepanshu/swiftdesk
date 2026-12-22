@@ -7,7 +7,12 @@ const User = require('../models/User');
 function initSocket(httpServer) {
   const io = new Server(httpServer, {
     cors: {
-      origin: env.corsOrigins,
+      origin: (origin, callback) => {
+        if (env.isOriginAllowed(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error(`Socket origin not allowed: ${origin}`));
+      },
       methods: ['GET', 'POST'],
       credentials: true,
     },

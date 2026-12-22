@@ -34,17 +34,20 @@ app.use(
   })
 );
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin || env.corsOrigins.includes(origin) || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:')) {
-        return callback(null, true);
-      }
-      return callback(new Error('Origin not allowed by CORS policy'));
-    },
-    credentials: true,
-  })
-);
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (env.isOriginAllowed(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`Origin not allowed by CORS policy: ${origin}`));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'x-razorpay-signature'],
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 if (!env.isProd) {
   app.use(morgan('dev'));
