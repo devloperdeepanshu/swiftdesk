@@ -40,6 +40,8 @@ const menuItemSchema = new mongoose.Schema(
       default: 'veg',
     },
     variants: { type: [variantSchema], default: [] },
+    // Name of the plain-price size shown beside variants; empty means only the variants can be ordered.
+    baseLabel: { type: String, default: 'Regular', trim: true, maxlength: 30 },
     addons: { type: [addonSchema], default: [] },
     isAvailable: { type: Boolean, default: true, index: true },
     isPopular: { type: Boolean, default: false, index: true },

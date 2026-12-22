@@ -23,6 +23,11 @@ function SettingsPage() {
     taxLabel: restaurant?.taxLabel || 'GST',
     taxRate: restaurant?.taxRate ?? 5,
     taxInclusive: Boolean(restaurant?.taxInclusive),
+    menuTheme: {
+      style: restaurant?.menuTheme?.style || 'auto',
+      welcomeText: restaurant?.menuTheme?.welcomeText || '',
+      showWelcome: restaurant?.menuTheme?.showWelcome !== false,
+    },
     openingHours: {
       open: restaurant?.openingHours?.open || '09:00',
       close: restaurant?.openingHours?.close || '23:00',
@@ -212,6 +217,31 @@ function SettingsPage() {
             />
             Round off grand total
           </label>
+        </div>
+
+        <div className="pt-4 border-t border-subtle grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="sd-label">QR Menu Look</label>
+            <select className="sd-input" value={form.menuTheme.style} onChange={(e) => setForm({ ...form, menuTheme: { ...form.menuTheme, style: e.target.value } })}>
+              <option value="auto">Auto (from business type)</option>
+              <option value="classic">Classic</option>
+              <option value="luxury">Luxury (fine dining)</option>
+              <option value="funky">Funky (café)</option>
+            </select>
+          </div>
+          <div>
+            <label className="sd-label">Welcome Line</label>
+            <input maxLength={80} className="sd-input" placeholder="Welcome to" value={form.menuTheme.welcomeText} onChange={(e) => setForm({ ...form, menuTheme: { ...form.menuTheme, welcomeText: e.target.value } })} />
+          </div>
+          <label className="flex items-center gap-2 text-xs text-slate-300">
+            <input type="checkbox" checked={form.menuTheme.showWelcome} onChange={(e) => setForm({ ...form, menuTheme: { ...form.menuTheme, showWelcome: e.target.checked } })} />
+            Show table welcome animation
+          </label>
+          {restaurant?.qrCodeToken && (
+            <a href={`/m/${restaurant.qrCodeToken}?preview=1&menu=1`} target="_blank" rel="noreferrer" className="text-xs font-bold text-blue-600 underline">
+              Preview menu (save first)
+            </a>
+          )}
         </div>
 
         <div className="flex justify-end pt-4 border-t border-subtle">

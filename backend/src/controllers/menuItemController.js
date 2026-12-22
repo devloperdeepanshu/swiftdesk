@@ -91,6 +91,7 @@ async function createMenuItem(req, res, next) {
       image: sanitizeString(req.body.image, 500),
       foodType: req.body.foodType || 'veg',
       variants: sanitizeVariants(req.body.variants),
+      baseLabel: req.body.baseLabel === undefined ? 'Regular' : sanitizeString(req.body.baseLabel, 30),
       addons: sanitizeAddons(req.body.addons),
       isAvailable: req.body.isAvailable !== false,
       isPopular: Boolean(req.body.isPopular),
@@ -141,6 +142,7 @@ async function updateMenuItem(req, res, next) {
     }
     if (req.body.image !== undefined) item.image = sanitizeString(req.body.image, 500);
     if (req.body.foodType !== undefined) item.foodType = req.body.foodType;
+    if (req.body.baseLabel !== undefined) item.baseLabel = sanitizeString(req.body.baseLabel, 30);
     if (req.body.variants !== undefined) item.variants = sanitizeVariants(req.body.variants);
     if (req.body.addons !== undefined) item.addons = sanitizeAddons(req.body.addons);
     if (req.body.isAvailable !== undefined) item.isAvailable = Boolean(req.body.isAvailable);

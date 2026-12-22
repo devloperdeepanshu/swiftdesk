@@ -188,6 +188,15 @@ async function updateSettings(req, res, next) {
       };
     }
 
+    if (body.menuTheme && typeof body.menuTheme === 'object') {
+      const { style, welcomeText, showWelcome } = body.menuTheme;
+      r.menuTheme = {
+        style: ['auto', 'classic', 'luxury', 'funky'].includes(style) ? style : 'auto',
+        welcomeText: sanitizeString(welcomeText, 80),
+        showWelcome: showWelcome !== false,
+      };
+    }
+
     await r.save();
 
     await logAudit({

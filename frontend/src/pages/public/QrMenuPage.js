@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ShoppingBag, Plus, Minus, Search, UtensilsCrossed, CheckCircle2, MapPin, SlidersHorizontal, Sparkles, BellRing, GlassWater, Receipt } from 'lucide-react';
 import api, { resolveAssetUrl } from '../../services/api';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
@@ -8,6 +8,19 @@ import Modal from '../../components/common/Modal';
 import { formatMoney } from '../../utils/format';
 import { useToast } from '../../context/ToastContext';
 import { pickCombo } from '../../utils/comboPicker';
+import { sizeOptions, lowestPrice } from '../../utils/sizes';
+import TableWelcome from '../../components/qr/TableWelcome';
+import '../../components/qr/qr.css';
+
+const ACTIVE_STATUSES = ['pending', 'accepted', 'preparing', 'ready'];
+
+function resolveTheme(restaurant) {
+  const style = restaurant.menuTheme?.style;
+  if (style && style !== 'auto') return style;
+  if (['Fine Dining', 'Bar & Kitchen'].includes(restaurant.businessType)) return 'luxury';
+  if (['Cafe', 'Bakery', 'Food Truck', 'QSR'].includes(restaurant.businessType)) return 'funky';
+  return 'classic';
+}
 
 // Storage can be blocked in private tabs; the menu must still work without it.
 function readStore(key, fallback) {
@@ -48,6 +61,10 @@ function QrMenuPage() {
   const lastOrder = readStore(`sd_last_${qrToken}`, null);
   // One key per cart, so a retry after a lost response cannot create a second order.
   const orderKey = useRef('');
+  const lastAdd = useRef({});
+  const [searchParams] = useSearchParams();
+  const [welcome, setWelcome] = useState(false);
+  const closeWelcome = useCallback(() => setWelcome(false), []);
   const [customizing, setCustomizing] = useState(null);
   const [selectedVariant, setSelectedVariant] = useState('');
   const [selectedAddons, setSelectedAddons] = useState([]);
@@ -67,14 +84,25 @@ function QrMenuPage() {
         setTable(d.table);
         setCategories(d.categories || []);
         setItems(d.items || []);
+        const seenKey = `sd_welcome_${qrToken}`;
+        let seen = false;
+        try {
+          seen = Boolean(sessionStorage.getItem(seenKey));
+          sessionStorage.setItem(seenKey, '1');
+        } catch (e) {
+          /* show it anyway */
+        }
+        const preview = searchParams.get('preview') === '1';
+        setWelcome(preview || (!seen && d.restaurant.menuTheme?.showWelcome !== false));
         setOrderingEnabled(d.orderingEnabled !== false);
         // Drop saved cart lines whose dish, size or price has changed since.
         setCart((prev) =>
           prev.filter((c) => {
             const item = (d.items || []).find((i) => i._id === c.menuItemId);
             if (!item) return false;
-            if (!item.variants?.length) return !c.variantName && Number(item.price) === c.unitPrice;
-            return item.variants.some((v) => v.name === c.variantName && Number(v.price) === c.unitPrice);
+            const sizes = sizeOptions(item);
+            if (!sizes.length) return !c.variantName && Number(item.price) === c.unitPrice;
+            return sizes.some((o) => o.value === c.variantName && o.price === c.unitPrice);
           })
         );
       })
@@ -82,7 +110,21 @@ function QrMenuPage() {
         setError(err.response?.data?.message || 'This QR menu link is unavailable.');
       })
       .finally(() => setLoading(false));
-  }, [qrToken]);
+  }, [qrToken, searchParams]);
+
+  // Scanning again while an order is cooking shows its progress instead of the menu.
+  useEffect(() => {
+    const last = readStore(`sd_last_${qrToken}`, null);
+    if (searchParams.get('menu') === '1' || !last || Date.now() - last.at > 4 * 60 * 60 * 1000) return;
+    api
+      .get(`/public/track/${last.token}`)
+      .then((res) => {
+        if (ACTIVE_STATUSES.includes(res.data.data.status)) {
+          navigate(`/track/${last.token}?m=${qrToken}`, { replace: true });
+        }
+      })
+      .catch(() => {});
+  }, [qrToken, searchParams, navigate]);
 
   useEffect(() => {
     writeStore(cartStoreKey, cart);
@@ -105,13 +147,14 @@ function QrMenuPage() {
   function addToCart(item, variantName = '', addons = []) {
     const vObj = variantName ? (item.variants || []).find((v) => v.name === variantName) : null;
     const unitPrice = vObj ? Number(vObj.price) : Number(item.price);
+    lastAdd.current[item._id] = Date.now();
     const addonsTotal = addons.reduce((acc, a) => acc + Number(a.price || 0), 0);
     const key = `${item._id}|${variantName}|${addons.map((a) => a.name).sort().join(',')}`;
 
     setCart((prev) => {
       const existing = prev.find((c) => c.key === key);
       if (existing) {
-        return prev.map((c) => (c.key === key ? { ...c, quantity: c.quantity + 1 } : c));
+        return prev; // already in the cart; quantity changes only through +
       }
       return [
         ...prev,
@@ -123,14 +166,21 @@ function QrMenuPage() {
 
   function openOptions(item) {
     setCustomizing(item);
-    setSelectedVariant(item.variants?.[0]?.name || '');
+    setSelectedVariant(sizeOptions(item)[0]?.value || '');
     setSelectedAddons([]);
   }
 
-  // Sized dishes must ask which size; everything else is one tap.
+  // One tap adds one. More of the same only through the + button.
   function handleAdd(item) {
     if (item.variants?.length) openOptions(item);
-    else addToCart(item);
+    else if (getItemQty(item._id) === 0) addToCart(item);
+  }
+
+  function handlePlus(item) {
+    // The + appears where ADD was, so ignore the second half of an accidental double tap.
+    if (Date.now() - (lastAdd.current[item._id] || 0) < 700) return;
+    const line = [...cart].reverse().find((c) => c.menuItemId === item._id);
+    if (line) updateQty(line.key, 1);
   }
 
   function suggestCombo(prefs = comboPrefs) {
@@ -203,7 +253,7 @@ function QrMenuPage() {
       writeStore(`sd_last_${qrToken}`, { token: order.trackingToken, at: Date.now() });
       setCartOpen(false);
       toast.success('Order sent to the kitchen!');
-      navigate(`/track/${order.trackingToken}`);
+      navigate(`/track/${order.trackingToken}?m=${qrToken}`);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to place order.');
     } finally {
@@ -224,7 +274,16 @@ function QrMenuPage() {
   }
 
   return (
-    <div className="sd-light min-h-screen pb-28">
+    <div className={`sd-light qr-${resolveTheme(restaurant)} min-h-screen pb-28`}>
+      {welcome && (
+        <TableWelcome
+          theme={resolveTheme(restaurant)}
+          name={restaurant.name}
+          table={table}
+          text={restaurant.menuTheme?.welcomeText}
+          onDone={closeWelcome}
+        />
+      )}
       {/* Friendly Warm Header */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xl border-b border-orange-100 shadow-sm">
         <div className="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
@@ -368,7 +427,7 @@ function QrMenuPage() {
                   )}
                   <div className="flex items-center justify-between mt-3 gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-base font-extrabold text-slate-900">{formatMoney(item.variants?.length ? Math.min(...item.variants.map((v) => v.price)) : item.price, sym)}{item.variants?.length ? '+' : ''}</span>
+                      <span className="text-base font-extrabold text-slate-900">{formatMoney(lowestPrice(item), sym)}{item.variants?.length ? '+' : ''}</span>
                       {hasExtras && (
                         <button
                           type="button"
@@ -392,7 +451,7 @@ function QrMenuPage() {
                         <span className="w-5 text-center text-sm font-extrabold text-emerald-800">{qty}</span>
                         <button
                           type="button"
-                          onClick={() => handleAdd(item)}
+                          onClick={() => handlePlus(item)}
                           className="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold sd-keep-white"
                         >
                           <Plus className="w-4 h-4" />
@@ -448,18 +507,18 @@ function QrMenuPage() {
               <div>
                 <p className="sd-label">Size / Option</p>
                 <div className="space-y-2">
-                  {customizing.variants.map((v) => (
+                  {sizeOptions(customizing).map((v) => (
                     <label
-                      key={v.name}
+                      key={v.label}
                       className={`flex items-center justify-between p-3 rounded-2xl border-2 cursor-pointer transition ${
-                        selectedVariant === v.name
+                        selectedVariant === v.value
                           ? 'bg-blue-50 border-blue-500 text-slate-900'
                           : 'bg-slate-50 border-slate-200 text-slate-700'
                       }`}
                     >
                       <span className="flex items-center gap-2 text-sm font-bold">
-                        <input type="radio" checked={selectedVariant === v.name} onChange={() => setSelectedVariant(v.name)} />
-                        {v.name}
+                        <input type="radio" checked={selectedVariant === v.value} onChange={() => setSelectedVariant(v.value)} />
+                        {v.label}
                       </span>
                       <span className="text-sm font-extrabold text-emerald-700">{formatMoney(v.price, sym)}</span>
                     </label>

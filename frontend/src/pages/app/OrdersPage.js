@@ -170,7 +170,7 @@ function OrdersPage() {
                         {order.tableNumber ? `Table ${order.tableNumber}` : getOrderTypeLabel(order.orderType)}
                       </h3>
                       <p className="text-[11px] font-semibold text-slate-500">
-                        {getOrderTypeLabel(order.orderType)} · #{order.orderNumber} · {formatDateTime(order.createdAt)}
+                        {getOrderTypeLabel(order.orderType)} · #{order.orderNumber}{order.rating ? ` · ${order.rating}★` : ''} · {formatDateTime(order.createdAt)}
                       </p>
                     </div>
                     <StatusBadge status={order.status} />

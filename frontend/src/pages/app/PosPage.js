@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -23,6 +23,7 @@ import Modal from '../../components/common/Modal';
 import EmptyState from '../../components/common/EmptyState';
 import ReceiptModal from '../../components/pos/ReceiptModal';
 import { formatMoney } from '../../utils/format';
+import { sizeOptions } from '../../utils/sizes';
 
 function PosPage() {
   const { restaurant } = useAuth();
@@ -53,6 +54,9 @@ function PosPage() {
   const [expandedCartKey, setExpandedCartKey] = useState(null);
   const [receiptOrder, setReceiptOrder] = useState(null);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [sizeFor, setSizeFor] = useState(null);
+  const lastAdd = useRef({});
+  const checkoutLock = useRef(false);
 
   useEffect(() => {
     Promise.all([api.get('/categories'), api.get('/menu-items?available=true'), api.get('/tables')])
@@ -92,11 +96,11 @@ function PosPage() {
     const unitPrice = vObj ? Number(vObj.price) : Number(item.price);
     const key = `${item._id}|${resolvedVariant}|`;
 
+    lastAdd.current[item._id] = Date.now();
+
     setCart((prev) => {
       const exists = prev.find((c) => c.key === key);
-      if (exists) {
-        return prev.map((c) => (c.key === key ? { ...c, quantity: c.quantity + 1 } : c));
-      }
+      if (exists) return prev; // quantity changes only through +
       return [
         ...prev,
         {
@@ -116,18 +120,31 @@ function PosPage() {
     });
   }
 
-  function changeItemVariantInline(cartKey, variantObj) {
+  function handleCardTap(item) {
+    if (item.variants?.length) setSizeFor(item);
+    else quickAdd(item);
+  }
+
+  function handleCardPlus(item) {
+    // The + appears under the finger that just added, so ignore an accidental double tap.
+    if (Date.now() - (lastAdd.current[item._id] || 0) < 700) return;
+    const line = [...cart].reverse().find((c) => c.menuItemId === item._id);
+    if (line) updateQty(line.key, 1);
+  }
+
+  function changeItemVariantInline(cartKey, option) {
+    const line = cart.find((c) => c.key === cartKey);
+    if (!line) return;
+    const key = `${line.menuItemId}|${option.value}|`;
+    if (key === cartKey) return;
+    if (cart.some((c) => c.key === key)) {
+      toast.info('That size is already in the bill. Use + on it.');
+      return;
+    }
     setCart((prev) =>
-      prev.map((c) => {
-        if (c.key !== cartKey) return c;
-        const unitPrice = variantObj ? Number(variantObj.price) : Number(c.menuItem.price);
-        return {
-          ...c,
-          variantName: variantObj ? variantObj.name : '',
-          unitPrice,
-        };
-      })
+      prev.map((c) => (c.key === cartKey ? { ...c, key, variantName: option.value, unitPrice: option.price } : c))
     );
+    setExpandedCartKey(key);
   }
 
   function toggleAddonInline(cartKey, addon) {
@@ -212,6 +229,8 @@ function PosPage() {
       toast.error('Please tap an item first to make a bill.');
       return;
     }
+    if (checkoutLock.current) return;
+    checkoutLock.current = true;
     setSubmitting(true);
     try {
       const res = await api.post('/orders', {
@@ -250,6 +269,7 @@ function PosPage() {
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not create order.');
     } finally {
+      checkoutLock.current = false;
       setSubmitting(false);
     }
   }
@@ -338,7 +358,7 @@ function PosPage() {
           <div className="h-full flex flex-col items-center justify-center text-center py-8 text-slate-400">
             <ShoppingCart className="w-10 h-10 mb-2 opacity-40 text-blue-400" />
             <p className="text-sm font-bold text-slate-600">Tap any dish to add</p>
-            <p className="text-xs text-slate-400 mt-0.5">1 touch = +1 item instantly. No pop-ups!</p>
+            <p className="text-xs text-slate-400 mt-0.5">Tap adds one. Use + for more.</p>
           </div>
         ) : (
           cart.map((c) => {
@@ -414,27 +434,16 @@ function PosPage() {
                   <div className="pt-2 border-t border-slate-100 space-y-2">
                     {c.menuItem?.variants?.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => changeItemVariantInline(c.key, null)}
-                          className={`px-2 py-1 rounded-lg text-[11px] font-bold border ${
-                            !c.variantName ? 'bg-blue-600 text-white border-blue-600 sd-keep-white' : 'bg-slate-50 text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          Base ({formatMoney(c.menuItem.price, sym)})
-                        </button>
-                        {c.menuItem.variants.map((v) => (
+                        {sizeOptions(c.menuItem).map((o) => (
                           <button
-                            key={v.name}
+                            key={o.label}
                             type="button"
-                            onClick={() => changeItemVariantInline(c.key, v)}
+                            onClick={() => changeItemVariantInline(c.key, o)}
                             className={`px-2 py-1 rounded-lg text-[11px] font-bold border ${
-                              c.variantName === v.name
-                                ? 'bg-blue-600 text-white border-blue-600 sd-keep-white'
-                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                              c.variantName === o.value ? 'bg-blue-600 text-white border-blue-600 sd-keep-white' : 'bg-slate-50 text-slate-600 border-slate-200'
                             }`}
                           >
-                            {v.name} ({formatMoney(v.price, sym)})
+                            {o.label} ({formatMoney(o.price, sym)})
                           </button>
                         ))}
                       </div>
@@ -690,13 +699,13 @@ function PosPage() {
                 return (
                   <div
                     key={item._id}
-                    onClick={() => quickAdd(item)}
+                    onClick={() => handleCardTap(item)}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
+                      if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                         e.preventDefault();
-                        quickAdd(item);
+                        handleCardTap(item);
                       }
                     }}
                     className={`relative select-none cursor-pointer rounded-3xl p-3 flex flex-col justify-between transition-all active:scale-[0.96] border-2 ${
@@ -750,7 +759,7 @@ function PosPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => quickAdd(item)}
+                            onClick={() => handleCardPlus(item)}
                             className="w-7 h-7 rounded-xl bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 sd-keep-white"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -792,6 +801,30 @@ function PosPage() {
 
       <Modal open={mobileCartOpen} onClose={() => setMobileCartOpen(false)} title="Bill Checkout" size="md">
         <div className="h-[72vh] flex flex-col -m-5">{cartPanel}</div>
+      </Modal>
+
+      <Modal open={Boolean(sizeFor)} onClose={() => setSizeFor(null)} title={sizeFor?.name || ''} subtitle="Choose size / plate" size="sm">
+        <div className="space-y-2">
+          {sizeFor &&
+            sizeOptions(sizeFor).map((o) => {
+              const added = cart.some((c) => c.key === `${sizeFor._id}|${o.value}|`);
+              return (
+                <button
+                  key={o.label}
+                  type="button"
+                  disabled={added}
+                  onClick={() => {
+                    quickAdd(sizeFor, o.value);
+                    setSizeFor(null);
+                  }}
+                  className="w-full flex justify-between p-4 rounded-2xl border-2 border-slate-200 text-sm font-extrabold text-slate-900 disabled:opacity-50"
+                >
+                  <span>{o.label}{added ? ' ✓ added' : ''}</span>
+                  <span>{formatMoney(o.price, sym)}</span>
+                </button>
+              );
+            })}
+        </div>
       </Modal>
 
       <ReceiptModal

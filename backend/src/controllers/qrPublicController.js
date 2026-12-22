@@ -68,6 +68,7 @@ async function getPublicMenu(req, res, next) {
           taxLabel: restaurant.taxLabel,
           taxInclusive: restaurant.taxInclusive,
           openingHours: restaurant.openingHours,
+          menuTheme: restaurant.menuTheme,
         },
         table: table
           ? {
@@ -253,7 +254,7 @@ async function trackPublicOrder(req, res, next) {
     const trackingToken = String(req.params.trackingToken || '').trim();
     const order = await Order.findOne({ trackingToken })
       .select(
-        'orderNumber orderType tableNumber customerName items subtotal discountTotal taxLabel taxAmount roundOff grandTotal paymentStatus status statusHistory notes createdAt updatedAt restaurantId'
+        'rating orderNumber orderType tableNumber customerName items subtotal discountTotal taxLabel taxAmount roundOff grandTotal paymentStatus status statusHistory notes createdAt updatedAt restaurantId'
       )
       .lean();
 
@@ -273,6 +274,27 @@ async function trackPublicOrder(req, res, next) {
         restaurant,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function ratePublicOrder(req, res, next) {
+  try {
+    const rating = Math.round(Number(req.body.rating));
+    if (!(rating >= 1 && rating <= 5)) {
+      return res.status(400).json({ success: false, message: 'Rating must be 1 to 5.' });
+    }
+    const order = await Order.findOneAndUpdate(
+      { trackingToken: String(req.params.trackingToken || ''), status: 'completed', rating: null },
+      { rating },
+      { new: true }
+    );
+    if (!order) {
+      return res.status(409).json({ success: false, message: 'This order cannot be rated.' });
+    }
+    emitToRestaurant(order.restaurantId, 'order:updated', order);
+    return res.json({ success: true, message: 'Thank you for rating!' });
   } catch (err) {
     next(err);
   }
@@ -319,4 +341,4 @@ async function getBrandedAppManifest(req, res, next) {
   }
 }
 
-module.exports = { requestAssist, getPublicMenu, placePublicOrder, trackPublicOrder, getBrandedAppManifest };
+module.exports = { ratePublicOrder, requestAssist, getPublicMenu, placePublicOrder, trackPublicOrder, getBrandedAppManifest };

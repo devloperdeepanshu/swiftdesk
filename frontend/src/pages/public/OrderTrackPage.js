@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock, ChefHat, BellRing, Sparkles } from 'lucide-react';
 import api from '../../services/api';
 import { createSocket } from '../../services/socket';
@@ -7,6 +7,8 @@ import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
 import LoadingScreen from '../../components/common/LoadingScreen';
 import StatusBadge from '../../components/common/StatusBadge';
 import { formatDateTime, formatMoney } from '../../utils/format';
+import ChefCat from '../../components/qr/ChefCat';
+import '../../components/qr/qr.css';
 
 const STEPS = [
   { key: 'pending', label: 'Order Received', icon: Clock },
@@ -19,6 +21,9 @@ const STEPS = [
 function OrderTrackPage() {
   const { trackingToken } = useParams();
   const [order, setOrder] = useState(null);
+  const [searchParams] = useSearchParams();
+  const menuToken = searchParams.get('m');
+  const [ratingMessage, setRatingMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -59,6 +64,16 @@ function OrderTrackPage() {
     };
   }, [trackingToken, load]);
 
+  async function rate(rating) {
+    try {
+      const res = await api.post(`/public/track/${trackingToken}/rate`, { rating });
+      setRatingMessage(res.data.message);
+      setOrder((prev) => ({ ...prev, rating }));
+    } catch (err) {
+      setRatingMessage(err.response?.data?.message || 'Could not save your rating.');
+    }
+  }
+
   if (loading) return <LoadingScreen label="Checking your order status..." />;
 
   if (!order) {
@@ -80,6 +95,28 @@ function OrderTrackPage() {
         <div className="flex justify-center">
           <SwiftDeskLogo size="sm" theme="light" />
         </div>
+
+        <ChefCat status={order.status} />
+
+        {order.status === 'completed' && (
+          <div className="bg-white rounded-3xl border border-orange-100 p-4 text-center">
+            <p className="text-sm font-extrabold text-slate-900">How was the food?</p>
+            <div className="flex justify-center gap-1 mt-2">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} type="button" disabled={Boolean(order.rating)} onClick={() => rate(n)} aria-label={`${n} stars`} className={`text-4xl ${n <= (order.rating || 0) ? 'text-amber-500' : 'text-slate-300'}`}>
+                  ★
+                </button>
+              ))}
+            </div>
+            {ratingMessage && <p className="text-xs font-bold text-slate-500 mt-1">{ratingMessage}</p>}
+          </div>
+        )}
+
+        {menuToken && (
+          <Link to={`/m/${menuToken}?menu=1`} className="block text-center py-3 rounded-2xl bg-orange-500 text-white sd-keep-white text-sm font-extrabold">
+            + Order something more
+          </Link>
+        )}
 
         <div className="bg-white rounded-3xl border border-orange-100 p-6 shadow-[0_8px_28px_rgba(15,23,42,0.06)]">
           <div className="flex items-start justify-between gap-3">

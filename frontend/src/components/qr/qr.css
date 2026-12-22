@@ -1,0 +1,47 @@
+/* Scan welcome */
+.qrw { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; border: 0; overflow: hidden; }
+.qrw-small { font-size: 13px; letter-spacing: 0.25em; text-transform: uppercase; opacity: 0.8; animation: qr-rise 0.6s 0.1s both; }
+.qrw-name { font-size: 34px; font-weight: 800; line-height: 1.15; animation: qr-rise 0.6s 0.3s both; }
+.qrw-ring { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 180px; height: 180px; border-radius: 9999px; margin-top: 18px; animation: qr-pop 0.8s 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.qrw-number { font-size: 76px; font-weight: 800; line-height: 1; }
+.qrw-hint { position: absolute; bottom: 28px; font-size: 12px; opacity: 0.55; }
+.qrw-classic { background: #fffbf5; color: #1e293b; }
+.qrw-classic .qrw-ring { border: 6px solid #f97316; color: #ea580c; }
+.qrw-luxury { background: radial-gradient(circle at 50% 35%, #2a2318, #0d0b08 70%); color: #f3e6c4; }
+.qrw-luxury .qrw-name { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: 0.04em; }
+.qrw-luxury .qrw-ring { border: 1px solid #c9a75a; box-shadow: 0 0 0 8px rgba(201, 167, 90, 0.12), 0 0 60px rgba(201, 167, 90, 0.25); font-family: Georgia, serif; animation: qr-fade 1.2s 0.5s both; }
+.qrw-funky { background: linear-gradient(135deg, #ff5f8f, #ff9f43 55%, #ffd93d); color: #2d1b4e; }
+.qrw-funky .qrw-name { transform: rotate(-3deg); }
+.qrw-funky .qrw-ring { background: #2d1b4e; color: #ffd93d; box-shadow: 10px 10px 0 #fff; border-radius: 42% 58% 55% 45%; }
+.qrw-float { position: absolute; bottom: -40px; font-size: 32px; animation: qr-float 2.6s ease-in forwards; }
+
+/* Menu themes */
+.qr-luxury { background: #100e0a !important; color: #f3e6c4; }
+.qr-luxury > header { background: rgba(16, 14, 10, 0.96) !important; border-color: #3a3122 !important; }
+.qr-luxury > header h1, .qr-luxury > main h3, .qr-luxury > main .text-slate-900 { color: #f3e6c4 !important; font-family: Georgia, serif; }
+.qr-luxury > main .bg-white, .qr-luxury > header .sd-input { background: #1b1711 !important; border-color: #3a3122 !important; color: #f3e6c4 !important; }
+.qr-luxury > main .text-slate-500, .qr-luxury > main .text-slate-700 { color: #bfae85 !important; }
+.qr-luxury > header .bg-orange-500 { background: #c9a75a !important; border-color: #c9a75a !important; }
+.qr-luxury > header .bg-orange-50 { background: transparent !important; border-color: #3a3122 !important; color: #bfae85 !important; }
+.qr-funky { background: #fff3d6 !important; }
+.qr-funky > header { background: #ffd93d !important; border-color: #2d1b4e !important; }
+.qr-funky > main .rounded-3xl { border: 2px solid #2d1b4e !important; box-shadow: 4px 4px 0 #2d1b4e !important; }
+.qr-funky > main .rounded-3xl:nth-of-type(even) { transform: rotate(0.6deg); }
+.qr-funky > header .bg-orange-500 { background: #ff5f8f !important; border-color: #2d1b4e !important; }
+
+/* Chef animation */
+.chef-bob { animation: qr-bob 1.1s ease-in-out infinite; }
+.chef-stir { transform-origin: 150px 112px; animation: qr-stir 0.9s ease-in-out infinite alternate; }
+.chef-steam { animation: qr-steam 1.6s ease-out infinite; }
+.chef-heart { animation: qr-steam 2s ease-out infinite; }
+
+@keyframes qr-rise { from { opacity: 0; translate: 0 18px; } to { opacity: 1; translate: 0 0; } }
+@keyframes qr-pop { from { opacity: 0; scale: 0.2; } to { opacity: 1; scale: 1; } }
+@keyframes qr-fade { from { opacity: 0; scale: 0.92; } to { opacity: 1; scale: 1; } }
+@keyframes qr-float { to { transform: translateY(-110vh) rotate(40deg); } }
+@keyframes qr-bob { 50% { transform: translateY(-5px); } }
+@keyframes qr-stir { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@keyframes qr-steam { from { opacity: 0.9; transform: translateY(0); } to { opacity: 0; transform: translateY(-26px); } }
+@media (prefers-reduced-motion: reduce) {
+  .qrw *, .chef-bob, .chef-stir, .chef-steam, .chef-heart, .qrw-float { animation: none !important; }
+}

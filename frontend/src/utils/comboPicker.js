@@ -1,10 +1,10 @@
+import { sizeOptions } from './sizes';
+
 /** Builds a table-sized combo from the live menu within a per-person budget. */
 export function pickCombo(items, { people, budgetPerHead, vegOnly }, random = Math.random) {
   const cheapest = (item) => {
-    const variants = item.variants || [];
-    if (variants.length === 0) return { item, variantName: '', price: Number(item.price) };
-    const v = [...variants].sort((a, b) => a.price - b.price)[0];
-    return { item, variantName: v.name, price: Number(v.price) };
+    const [first] = sizeOptions(item).sort((a, b) => a.price - b.price);
+    return first ? { item, variantName: first.value, price: first.price } : { item, variantName: '', price: Number(item.price) };
   };
 
   const pool = items

@@ -28,6 +28,7 @@ const EMPTY_ITEM = {
   isAvailable: true,
   isPopular: false,
   variants: [],
+  baseLabel: 'Regular',
   addons: [],
 };
 
@@ -149,6 +150,7 @@ function MenuPage() {
       isAvailable: item.isAvailable,
       isPopular: item.isPopular,
       variants: (item.variants || []).map((v) => ({ name: v.name, price: v.price })),
+      baseLabel: item.baseLabel ?? 'Regular',
       addons: (item.addons || []).map((a) => ({ name: a.name, price: a.price })),
     });
     setItemModalOpen(true);
@@ -511,6 +513,28 @@ function MenuPage() {
                 + Add Variant
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() =>
+                setItemForm({
+                  ...itemForm,
+                  baseLabel: '',
+                  variants: [
+                    { name: 'Half Plate', price: itemForm.price },
+                    { name: 'Full Plate', price: '' },
+                  ],
+                })
+              }
+              className="sd-btn-secondary !py-1.5 !text-xs"
+            >
+              Use Half / Full Plate
+            </button>
+            {itemForm.variants.length > 0 && (
+              <div>
+                <label className="sd-label">Name for the base price (empty = only the sizes below)</label>
+                <input className="sd-input !py-2" value={itemForm.baseLabel} onChange={(e) => setItemForm({ ...itemForm, baseLabel: e.target.value })} />
+              </div>
+            )}
             {itemForm.variants.map((v, idx) => (
               <div key={idx} className="flex gap-2">
                 <input

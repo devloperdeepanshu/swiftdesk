@@ -101,6 +101,7 @@ const orderSchema = new mongoose.Schema(
     statusHistory: { type: [statusHistorySchema], default: [] },
     createdByUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     createdByName: { type: String, default: 'Customer (QR)' },
+    rating: { type: Number, min: 1, max: 5, default: null },
     cancelReason: { type: String, default: '' },
   },
   { timestamps: true }

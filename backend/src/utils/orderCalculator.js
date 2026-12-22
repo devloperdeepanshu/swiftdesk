@@ -1,5 +1,6 @@
 const MenuItem = require('../models/MenuItem');
 const Category = require('../models/Category');
+const { offersBaseSize } = require('./sizes');
 
 function round2(value) {
   return Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
@@ -89,7 +90,7 @@ async function calculateOrderTotals({
       }
       unitPrice = Number(variant.price);
       variantName = variant.name;
-    } else if (requireVariant && (menuItem.variants || []).length > 0) {
+    } else if (requireVariant && !offersBaseSize(menuItem)) {
       const err = new Error(`Please choose a size/option for "${menuItem.name}".`);
       err.statusCode = 400;
       throw err;
