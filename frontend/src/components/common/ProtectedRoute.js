@@ -30,7 +30,7 @@ function ProtectedRoute({ children, roles, permission, allowIncompleteOnboarding
     return <Navigate to={fallback} replace />;
   }
 
-  if (permission && user.role !== 'owner' && !user.permissions?.[permission]) {
+  if (permission && user.role !== 'owner' && user.role !== 'manager' && !user.permissions?.[permission]) {
     return <Navigate to="/app/dashboard" replace />;
   }
 

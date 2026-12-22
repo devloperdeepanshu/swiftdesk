@@ -50,6 +50,7 @@ const restaurantSchema = new mongoose.Schema(
       style: { type: String, enum: ['auto', 'classic', 'luxury', 'funky'], default: 'auto' },
       welcomeText: { type: String, default: '', trim: true, maxlength: 80 },
       showWelcome: { type: Boolean, default: true },
+      accentColor: { type: String, default: '', maxlength: 7 },
     },
     androidApkUrl: { type: String, default: '', trim: true },
     appDisplayName: { type: String, default: '', trim: true, maxlength: 40 },

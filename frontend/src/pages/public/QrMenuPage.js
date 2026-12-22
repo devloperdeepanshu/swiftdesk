@@ -274,7 +274,10 @@ function QrMenuPage() {
   }
 
   return (
-    <div className={`sd-light qr-${resolveTheme(restaurant)} min-h-screen pb-28`}>
+    <div
+      className={`sd-light qr-${resolveTheme(restaurant)} min-h-screen pb-28${restaurant.menuTheme?.accentColor ? ' qr-accent' : ''}`}
+      style={{ '--qr-accent': restaurant.menuTheme?.accentColor || undefined }}
+    >
       {welcome && (
         <TableWelcome
           theme={resolveTheme(restaurant)}

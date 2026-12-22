@@ -8,11 +8,14 @@ import { useSocket } from '../../context/SocketContext';
 const ASSIST_WORDS = { waiter: 'वेटर बुला रहे हैं', water: 'पानी चाहिए', bill: 'बिल चाहिए' };
 const SOUND_KEY = 'swiftdesk_alert_sound';
 
+const MODE_LABELS = { on: 'Bell + voice', bell: 'Bell only', off: 'Alerts muted' };
+
 function readSoundPref() {
   try {
-    return localStorage.getItem(SOUND_KEY) !== 'off';
+    const saved = localStorage.getItem(SOUND_KEY);
+    return MODE_LABELS[saved] ? saved : 'on';
   } catch (e) {
-    return true;
+    return 'on';
   }
 }
 
@@ -36,12 +39,14 @@ function StaffAlerts() {
   const { user, isAuthenticated } = useAuth();
   const { socket } = useSocket();
   const [alerts, setAlerts] = useState([]);
-  const [soundOn, setSoundOn] = useState(readSoundPref);
+  const [mode, setMode] = useState(readSoundPref);
   const audioRef = useRef(null);
   // Never make noise on customer pages, even when this browser is also logged in as staff.
   const onStaffScreen = isAuthenticated && pathname.startsWith('/app');
   const soundRef = useRef(false);
-  soundRef.current = soundOn && onStaffScreen;
+  soundRef.current = mode !== 'off' && onStaffScreen;
+  const voiceRef = useRef(false);
+  voiceRef.current = mode === 'on' && onStaffScreen;
   const dismissed = useRef(new Set());
 
   // Browsers only allow audio after the user has touched the page.
@@ -73,7 +78,7 @@ function StaffAlerts() {
   }, []);
 
   const speak = useCallback((text) => {
-    if (!soundRef.current || !window.speechSynthesis) return;
+    if (!voiceRef.current || !window.speechSynthesis) return;
     const msg = new SpeechSynthesisUtterance(text);
     msg.lang = 'hi-IN';
     window.speechSynthesis.speak(msg);
@@ -151,14 +156,14 @@ function StaffAlerts() {
   if (!onStaffScreen) return null;
 
   function toggleSound() {
-    const next = !soundOn;
-    setSoundOn(next);
+    const next = { on: 'bell', bell: 'off', off: 'on' }[mode];
+    setMode(next);
     try {
-      localStorage.setItem(SOUND_KEY, next ? 'on' : 'off');
+      localStorage.setItem(SOUND_KEY, next);
     } catch (e) {
       /* preference only */
     }
-    if (!next) window.speechSynthesis?.cancel();
+    if (next !== 'on') window.speechSynthesis?.cancel();
   }
 
   return (
@@ -181,8 +186,8 @@ function StaffAlerts() {
         ))}
       </div>
       <button type="button" onClick={toggleSound} className="px-3 py-2 rounded-full bg-white border border-orange-200 shadow text-xs font-bold text-slate-700 inline-flex items-center gap-1.5">
-        {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-        {soundOn ? 'Order sound on' : 'Order sound off'}
+        {mode !== 'off' ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+        {MODE_LABELS[mode]}
       </button>
     </div>
   );

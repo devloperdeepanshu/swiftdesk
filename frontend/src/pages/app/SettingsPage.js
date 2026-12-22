@@ -27,6 +27,7 @@ function SettingsPage() {
       style: restaurant?.menuTheme?.style || 'auto',
       welcomeText: restaurant?.menuTheme?.welcomeText || '',
       showWelcome: restaurant?.menuTheme?.showWelcome !== false,
+      accentColor: restaurant?.menuTheme?.accentColor || '',
     },
     openingHours: {
       open: restaurant?.openingHours?.open || '09:00',
@@ -232,6 +233,15 @@ function SettingsPage() {
           <div>
             <label className="sd-label">Welcome Line</label>
             <input maxLength={80} className="sd-input" placeholder="Welcome to" value={form.menuTheme.welcomeText} onChange={(e) => setForm({ ...form, menuTheme: { ...form.menuTheme, welcomeText: e.target.value } })} />
+          </div>
+          <div>
+            <label className="sd-label">Menu Colour</label>
+            <div className="flex items-center gap-3">
+              <input type="color" className="w-14 h-10 rounded-lg" value={form.menuTheme.accentColor || '#f97316'} onChange={(e) => setForm({ ...form, menuTheme: { ...form.menuTheme, accentColor: e.target.value } })} />
+              <button type="button" className="text-xs font-bold text-blue-600 underline" onClick={() => setForm({ ...form, menuTheme: { ...form.menuTheme, accentColor: '' } })}>
+                Use theme colour
+              </button>
+            </div>
           </div>
           <label className="flex items-center gap-2 text-xs text-slate-300">
             <input type="checkbox" checked={form.menuTheme.showWelcome} onChange={(e) => setForm({ ...form, menuTheme: { ...form.menuTheme, showWelcome: e.target.checked } })} />

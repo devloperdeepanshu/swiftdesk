@@ -29,6 +29,11 @@
 .qr-funky > main .rounded-3xl:nth-of-type(even) { transform: rotate(0.6deg); }
 .qr-funky > header .bg-orange-500 { background: #ff5f8f !important; border-color: #2d1b4e !important; }
 
+/* Restaurant's own colour wins over the theme's */
+.qr-accent > header .bg-orange-500,
+.qr-accent > main .bg-emerald-600 { background: var(--qr-accent) !important; border-color: var(--qr-accent) !important; }
+.qr-accent > main .bg-gradient-to-r { background: var(--qr-accent) !important; }
+
 /* Chef animation */
 .chef-bob { animation: qr-bob 1.1s ease-in-out infinite; }
 .chef-stir { transform-origin: 150px 112px; animation: qr-stir 0.9s ease-in-out infinite alternate; }

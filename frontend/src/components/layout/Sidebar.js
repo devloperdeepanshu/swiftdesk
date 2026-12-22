@@ -13,6 +13,7 @@ import {
   Bell,
   Settings,
   Smartphone,
+  History,
   X,
 } from 'lucide-react';
 import SwiftDeskLogo from '../brand/SwiftDeskLogo';
@@ -29,17 +30,18 @@ function Sidebar({ open, onClose }) {
     { to: '/app/kds', label: 'Kitchen Screen', icon: ChefHat, color: 'text-orange-600', roles: ['owner', 'manager', 'cashier', 'kitchen'], module: 'kds' },
     { to: '/app/tables', label: 'Tables & QR', icon: Grid3X3, color: 'text-violet-600', roles: ['owner', 'manager', 'cashier'] },
     { to: '/app/menu', label: 'Menu Items', icon: UtensilsCrossed, color: 'text-rose-500', roles: ['owner', 'manager', 'cashier', 'kitchen'], permission: 'manageMenu' },
-    { to: '/app/staff', label: 'Staff & Access', icon: Users, color: 'text-sky-600', roles: ['owner'] },
+    { to: '/app/staff', label: 'Staff & Access', icon: Users, color: 'text-sky-600', roles: ['owner', 'manager'] },
+    { to: '/app/activity', label: 'Activity', icon: History, color: 'text-teal-600', roles: ['owner', 'manager'] },
     { to: '/app/reports', label: 'Reports', icon: BarChart3, color: 'text-indigo-600', roles: ['owner', 'manager', 'cashier', 'kitchen'], permission: 'viewReports', module: 'reports' },
     { to: '/app/mobile-app', label: 'Install App', icon: Smartphone, color: 'text-blue-500', roles: ['owner', 'manager'], module: 'mobileApp' },
     { to: '/app/subscription', label: 'Subscription', icon: Crown, color: 'text-amber-500', roles: ['owner'] },
     { to: '/app/notifications', label: 'Alerts', icon: Bell, color: 'text-pink-500', roles: ['owner', 'manager', 'cashier', 'kitchen'] },
-    { to: '/app/settings', label: 'Settings', icon: Settings, color: 'text-slate-600', roles: ['owner'] },
+    { to: '/app/settings', label: 'Settings', icon: Settings, color: 'text-slate-600', roles: ['owner', 'manager'] },
   ];
 
   const visibleItems = navItems.filter((item) => {
     if (!item.roles.includes(role)) return false;
-    if (item.permission && role !== 'owner' && !user?.permissions?.[item.permission]) return false;
+    if (item.permission && role !== 'owner' && role !== 'manager' && !user?.permissions?.[item.permission]) return false;
     return true;
   });
 

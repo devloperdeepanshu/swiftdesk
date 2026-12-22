@@ -277,6 +277,18 @@ async function updateOrderStatus(req, res, next) {
 
     await order.save();
 
+    await logAudit({
+      restaurantId: req.restaurantId,
+      actorType: 'user',
+      actorId: req.user._id,
+      actorName: req.user.name,
+      action: `ORDER_${nextStatus.toUpperCase()}`,
+      entity: 'Order',
+      entityId: order._id,
+      details: { orderNumber: order.orderNumber },
+      ipAddress: req.ip,
+    });
+
     // Release table when order is completed or cancelled
     if ((nextStatus === 'completed' || nextStatus === 'cancelled') && order.tableId) {
       const table = await Table.findOne({ _id: order.tableId, restaurantId: req.restaurantId });

@@ -16,15 +16,13 @@ function requireRoles(...allowedRoles) {
   };
 }
 
-function requirePermission(permissionKey, fallbackRoles = ['owner']) {
+function requirePermission(_permissionKey, fallbackRoles = ['owner']) {
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'Authentication required.' });
     }
-    if (fallbackRoles.includes(req.user.role)) {
-      return next();
-    }
-    if (req.user.role === 'manager' && req.user.permissions?.[permissionKey]) {
+    // A manager runs the restaurant, so no per-feature switch applies to them.
+    if (req.user.role === 'manager' || fallbackRoles.includes(req.user.role)) {
       return next();
     }
     return res.status(403).json({

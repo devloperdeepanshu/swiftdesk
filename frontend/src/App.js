@@ -33,6 +33,7 @@ import SubscriptionPage from './pages/app/SubscriptionPage';
 import MobileAppPage from './pages/app/MobileAppPage';
 import NotificationsPage from './pages/app/NotificationsPage';
 import SettingsPage from './pages/app/SettingsPage';
+import ActivityPage from './pages/app/ActivityPage';
 
 // Super Admin Pages
 import SuperAdminLoginPage from './pages/superadmin/SuperAdminLoginPage';
@@ -122,7 +123,7 @@ function App() {
                 <Route
                   path="/app/staff"
                   element={
-                    <ProtectedRoute roles={['owner']}>
+                    <ProtectedRoute roles={['owner', 'manager']}>
                       <AppLayout><StaffPage /></AppLayout>
                     </ProtectedRoute>
                   }
@@ -162,8 +163,16 @@ function App() {
                 <Route
                   path="/app/settings"
                   element={
-                    <ProtectedRoute roles={['owner']}>
+                    <ProtectedRoute roles={['owner', 'manager']}>
                       <AppLayout><SettingsPage /></AppLayout>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/activity"
+                  element={
+                    <ProtectedRoute roles={['owner', 'manager']}>
+                      <AppLayout><ActivityPage /></AppLayout>
                     </ProtectedRoute>
                   }
                 />

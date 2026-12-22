@@ -137,7 +137,7 @@ function TablesPage() {
               <QrCode className="w-4 h-4" /> Restaurant QR
             </button>
           )}
-          {(user?.role === 'owner' || user?.permissions?.manageTables) && (
+          {(['owner', 'manager'].includes(user?.role) || user?.permissions?.manageTables) && (
             <button
               type="button"
               onClick={() => {
@@ -249,7 +249,7 @@ function TablesPage() {
                       </Link>
                     )}
                   </div>
-                  {(user?.role === 'owner' || user?.permissions?.manageTables) && (
+                  {(['owner', 'manager'].includes(user?.role) || user?.permissions?.manageTables) && (
                     <div className="flex justify-end gap-1">
                       <button
                         type="button"

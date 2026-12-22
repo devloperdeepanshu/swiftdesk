@@ -89,7 +89,7 @@ export function AuthProvider({ children }) {
   const hasPermission = useCallback(
     (key) => {
       if (!user) return false;
-      if (user.role === 'owner') return true;
+      if (user.role === 'owner' || user.role === 'manager') return true;
       return Boolean(user.permissions?.[key]);
     },
     [user]

@@ -2,6 +2,7 @@ const Restaurant = require('../models/Restaurant');
 const Table = require('../models/Table');
 const { sanitizeString } = require('../middleware/validate');
 const { generateSecureToken } = require('../utils/generators');
+const AuditLog = require('../models/AuditLog');
 const { logAudit } = require('../utils/audit');
 
 const CURRENCY_SYMBOLS = {
@@ -129,6 +130,19 @@ async function completeOnboarding(req, res, next) {
   }
 }
 
+async function listActivity(req, res, next) {
+  try {
+    const logs = await AuditLog.find({ restaurantId: req.restaurantId })
+      .select('actorName action details createdAt')
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .lean();
+    return res.json({ success: true, data: logs });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function updateSettings(req, res, next) {
   try {
     const r = req.restaurant;
@@ -189,11 +203,12 @@ async function updateSettings(req, res, next) {
     }
 
     if (body.menuTheme && typeof body.menuTheme === 'object') {
-      const { style, welcomeText, showWelcome } = body.menuTheme;
+      const { style, welcomeText, showWelcome, accentColor } = body.menuTheme;
       r.menuTheme = {
         style: ['auto', 'classic', 'luxury', 'funky'].includes(style) ? style : 'auto',
         welcomeText: sanitizeString(welcomeText, 80),
         showWelcome: showWelcome !== false,
+        accentColor: /^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : '',
       };
     }
 
@@ -287,4 +302,5 @@ async function requestBrandedApk(req, res, next) {
   }
 }
 
-module.exports = { getProfile, completeOnboarding, updateSettings, getMobileAppStatus, requestBrandedApk };
+module.exports = {
+  listActivity, getProfile, completeOnboarding, updateSettings, getMobileAppStatus, requestBrandedApk };
