@@ -24,7 +24,8 @@ function orderAlert(order) {
     kind: 'order',
     title: order.tableNumber ? `Table ${order.tableNumber}: new order` : 'New takeaway order',
     detail: dishes,
-    speech: `${where} से नया ऑर्डर। ${dishes}`,
+    // Dish names are left out of speech: a Hindi voice mispronounces English menu names.
+    speech: `${where} से नया ऑर्डर`,
   };
 }
 
@@ -37,8 +38,11 @@ function StaffAlerts() {
   const [alerts, setAlerts] = useState([]);
   const [soundOn, setSoundOn] = useState(readSoundPref);
   const audioRef = useRef(null);
-  const soundRef = useRef(soundOn);
-  soundRef.current = soundOn;
+  // Never make noise on customer pages, even when this browser is also logged in as staff.
+  const onStaffScreen = isAuthenticated && pathname.startsWith('/app');
+  const soundRef = useRef(false);
+  soundRef.current = soundOn && onStaffScreen;
+  const dismissed = useRef(new Set());
 
   // Browsers only allow audio after the user has touched the page.
   useEffect(() => {
@@ -83,6 +87,10 @@ function StaffAlerts() {
   }, [isAuthenticated]);
 
   useEffect(() => {
+    if (!onStaffScreen || alerts.length === 0) window.speechSynthesis?.cancel();
+  }, [onStaffScreen, alerts.length]);
+
+  useEffect(() => {
     if (!socket) return undefined;
     const push = (alert) => {
       setAlerts((prev) => [...prev.filter((a) => a.key !== alert.key), alert]);
@@ -111,7 +119,13 @@ function StaffAlerts() {
       api
         .get('/orders?status=pending&limit=20')
         .then((res) => {
-          const pending = (res.data.data || []).filter((o) => String(o.createdByUserId) !== String(userId));
+          const recent = Date.now() - 2 * 60 * 60 * 1000;
+          const pending = (res.data.data || []).filter(
+            (o) =>
+              String(o.createdByUserId) !== String(userId) &&
+              new Date(o.createdAt).getTime() > recent &&
+              !dismissed.current.has(o._id)
+          );
           setAlerts((prev) => [...prev.filter((a) => a.kind !== 'order'), ...pending.map(orderAlert)]);
         })
         .catch(() => {});
@@ -134,7 +148,7 @@ function StaffAlerts() {
     return () => clearInterval(id);
   }, [alerts.length, chime]);
 
-  if (!isAuthenticated || !pathname.startsWith('/app')) return null;
+  if (!onStaffScreen) return null;
 
   function toggleSound() {
     const next = !soundOn;
@@ -157,7 +171,10 @@ function StaffAlerts() {
               <p className="text-sm font-extrabold">{a.title}</p>
               <p className="text-xs text-slate-500 truncate">{a.detail}</p>
             </button>
-            <button type="button" aria-label="Dismiss" onClick={() => setAlerts((prev) => prev.filter((x) => x.key !== a.key))} className="p-1 text-slate-400">
+            <button type="button" aria-label="Dismiss" onClick={() => {
+              dismissed.current.add(a.key);
+              setAlerts((prev) => prev.filter((x) => x.key !== a.key));
+            }} className="p-1 text-slate-400">
               <X className="w-4 h-4" />
             </button>
           </div>
