@@ -62,9 +62,12 @@ function OrdersPage() {
       setOrders((prev) => prev.map((o) => (o._id === updated._id ? updated : o)));
     };
     socket.on('order:new', onNew);
+    // Events missed while disconnected are recovered by reloading after every re-join.
+    socket.on('joined:restaurant', loadOrders);
     socket.on('order:updated', onUpd);
     return () => {
       socket.off('order:new', onNew);
+      socket.off('joined:restaurant', loadOrders);
       socket.off('order:updated', onUpd);
     };
   }, [socket, loadOrders]);

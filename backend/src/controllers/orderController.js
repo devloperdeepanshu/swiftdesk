@@ -385,8 +385,14 @@ async function recordOrderPayment(req, res, next) {
     if (order.status === 'completed' && order.tableId) {
       const table = await Table.findOne({ _id: order.tableId, restaurantId: req.restaurantId });
       if (table && String(table.activeOrderId) === String(order._id)) {
-        table.activeOrderId = null;
-        table.status = 'available';
+        const other = await Order.findOne({
+          restaurantId: req.restaurantId,
+          tableId: table._id,
+          _id: { $ne: order._id },
+          status: { $in: ['pending', 'accepted', 'preparing', 'ready'] },
+        }).select('_id');
+        table.activeOrderId = other ? other._id : null;
+        table.status = other ? 'occupied' : 'available';
         await table.save();
         emitToRestaurant(req.restaurantId, 'table:updated', table);
       }

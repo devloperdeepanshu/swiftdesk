@@ -4,6 +4,11 @@ const Payment = require('../models/Payment');
 const AuditLog = require('../models/AuditLog');
 const { round2 } = require('../utils/orderCalculator');
 
+function localDateKey(value) {
+  const d = new Date(value);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function getStartOfDay(date = new Date()) {
   const start = new Date(date);
   start.setHours(0, 0, 0, 0);
@@ -92,7 +97,7 @@ async function getDashboardOverview(req, res, next) {
     for (let i = 6; i >= 0; i -= 1) {
       const d = new Date(todayStart);
       d.setDate(d.getDate() - i);
-      const key = d.toISOString().slice(0, 10);
+      const key = localDateKey(d);
       dailyMap.set(key, {
         date: key,
         label: d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' }),
@@ -104,7 +109,7 @@ async function getDashboardOverview(req, res, next) {
     let weekSales = 0;
     for (const p of weekPayments) {
       weekSales += Number(p.amount || 0);
-      const key = new Date(p.createdAt).toISOString().slice(0, 10);
+      const key = localDateKey(p.createdAt);
       if (dailyMap.has(key)) {
         const entry = dailyMap.get(key);
         entry.sales = round2(entry.sales + Number(p.amount || 0));

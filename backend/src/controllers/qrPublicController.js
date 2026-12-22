@@ -4,6 +4,7 @@ const MenuItem = require('../models/MenuItem');
 const Table = require('../models/Table');
 const Order = require('../models/Order');
 const Subscription = require('../models/Subscription');
+const { isSubscriptionExpired } = require('../middleware/rbac');
 const { calculateOrderTotals } = require('../utils/orderCalculator');
 const { getNextOrderNumber, generateShortToken } = require('../utils/generators');
 const { sanitizeString } = require('../middleware/validate');
@@ -77,6 +78,7 @@ async function getPublicMenu(req, res, next) {
           : null,
         categories,
         items,
+        orderingEnabled: !isSubscriptionExpired(sub),
       },
     });
   } catch (err) {
@@ -114,10 +116,30 @@ async function placePublicOrder(req, res, next) {
       }
     }
 
+    const sub = await Subscription.findOne({ restaurantId: restaurant._id }).lean();
+    if (isSubscriptionExpired(sub) || sub?.modulesSnapshot?.qrMenu === false) {
+      return res.status(403).json({
+        success: false,
+        message: 'Online ordering is paused right now. Please order with the staff.',
+      });
+    }
+
+    // A table with several orders nobody has accepted yet is either a double-order or a prank.
+    if (table) {
+      const waiting = await Order.countDocuments({ restaurantId: restaurant._id, tableId: table._id, status: 'pending' });
+      if (waiting >= 5) {
+        return res.status(429).json({
+          success: false,
+          message: 'This table already has orders waiting. Please ask the staff.',
+        });
+      }
+    }
+
     const calculated = await calculateOrderTotals({
       restaurant,
       rawItems: req.body.items,
       allowItemDiscounts: false,
+      requireVariant: true,
     });
 
     const { orderNumber } = await getNextOrderNumber(restaurant._id);
@@ -185,6 +207,42 @@ async function placePublicOrder(req, res, next) {
         restaurantName: restaurant.name,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+const ASSIST_TYPES = { waiter: 'Waiter', water: 'Water', bill: 'Bill' };
+const assistCooldown = new Map();
+
+async function requestAssist(req, res, next) {
+  try {
+    const resolved = await resolveQrToken(req.params.qrToken);
+    const type = String(req.body.type || '');
+    if (!resolved || !resolved.table || !Object.prototype.hasOwnProperty.call(ASSIST_TYPES, type)) {
+      return res.status(400).json({ success: false, message: 'Please scan the QR code on your table.' });
+    }
+    const { restaurant, table } = resolved;
+    const sub = await Subscription.findOne({ restaurantId: restaurant._id }).lean();
+    if (isSubscriptionExpired(sub)) {
+      return res.status(403).json({ success: false, message: 'Please call the staff directly.' });
+    }
+
+    const key = `${table._id}:${type}`;
+    if (Date.now() - (assistCooldown.get(key) || 0) < 60000) {
+      return res.json({ success: true, message: 'Staff already informed. Please give them a minute.' });
+    }
+    assistCooldown.set(key, Date.now());
+
+    emitToRestaurant(restaurant._id, 'assist:new', { key, type, tableNumber: table.tableNumber });
+    await createAndEmitNotification({
+      restaurantId: restaurant._id,
+      title: `Table ${table.tableNumber}: ${ASSIST_TYPES[type]}`,
+      message: `Table ${table.tableNumber} is asking for ${ASSIST_TYPES[type].toLowerCase()}.`,
+      type: 'assist',
+      link: '/app/tables',
+    });
+    return res.json({ success: true, message: 'Staff has been informed.' });
   } catch (err) {
     next(err);
   }
@@ -261,4 +319,4 @@ async function getBrandedAppManifest(req, res, next) {
   }
 }
 
-module.exports = { getPublicMenu, placePublicOrder, trackPublicOrder, getBrandedAppManifest };
+module.exports = { requestAssist, getPublicMenu, placePublicOrder, trackPublicOrder, getBrandedAppManifest };

@@ -1,12 +1,29 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ShoppingBag, Plus, Minus, Search, UtensilsCrossed, CheckCircle2, MapPin, SlidersHorizontal } from 'lucide-react';
+import { ShoppingBag, Plus, Minus, Search, UtensilsCrossed, CheckCircle2, MapPin, SlidersHorizontal, Sparkles, BellRing, GlassWater, Receipt } from 'lucide-react';
 import api, { resolveAssetUrl } from '../../services/api';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
 import LoadingScreen from '../../components/common/LoadingScreen';
 import Modal from '../../components/common/Modal';
 import { formatMoney } from '../../utils/format';
 import { useToast } from '../../context/ToastContext';
+import { pickCombo } from '../../utils/comboPicker';
+
+// Storage can be blocked in private tabs; the menu must still work without it.
+function readStore(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+function writeStore(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    /* non-essential */
+  }
+}
 
 function QrMenuPage() {
   const { qrToken } = useParams();
@@ -22,7 +39,15 @@ function QrMenuPage() {
   const [activeCategory, setActiveCategory] = useState('all');
   const [search, setSearch] = useState('');
 
-  const [cart, setCart] = useState([]);
+  const cartStoreKey = `sd_cart_${qrToken}`;
+  const [cart, setCart] = useState(() => readStore(cartStoreKey, []));
+  const [orderingEnabled, setOrderingEnabled] = useState(true);
+  const [comboOpen, setComboOpen] = useState(false);
+  const [comboPrefs, setComboPrefs] = useState({ people: 2, budgetPerHead: 250, vegOnly: false });
+  const [combo, setCombo] = useState(null);
+  const lastOrder = readStore(`sd_last_${qrToken}`, null);
+  // One key per cart, so a retry after a lost response cannot create a second order.
+  const orderKey = useRef('');
   const [customizing, setCustomizing] = useState(null);
   const [selectedVariant, setSelectedVariant] = useState('');
   const [selectedAddons, setSelectedAddons] = useState([]);
@@ -42,12 +67,27 @@ function QrMenuPage() {
         setTable(d.table);
         setCategories(d.categories || []);
         setItems(d.items || []);
+        setOrderingEnabled(d.orderingEnabled !== false);
+        // Drop saved cart lines whose dish, size or price has changed since.
+        setCart((prev) =>
+          prev.filter((c) => {
+            const item = (d.items || []).find((i) => i._id === c.menuItemId);
+            if (!item) return false;
+            if (!item.variants?.length) return !c.variantName && Number(item.price) === c.unitPrice;
+            return item.variants.some((v) => v.name === c.variantName && Number(v.price) === c.unitPrice);
+          })
+        );
       })
       .catch((err) => {
         setError(err.response?.data?.message || 'This QR menu link is unavailable.');
       })
       .finally(() => setLoading(false));
   }, [qrToken]);
+
+  useEffect(() => {
+    writeStore(cartStoreKey, cart);
+    orderKey.current = '';
+  }, [cart, cartStoreKey]);
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -81,6 +121,38 @@ function QrMenuPage() {
     setCustomizing(null);
   }
 
+  function openOptions(item) {
+    setCustomizing(item);
+    setSelectedVariant(item.variants?.[0]?.name || '');
+    setSelectedAddons([]);
+  }
+
+  // Sized dishes must ask which size; everything else is one tap.
+  function handleAdd(item) {
+    if (item.variants?.length) openOptions(item);
+    else addToCart(item);
+  }
+
+  function suggestCombo(prefs = comboPrefs) {
+    setComboPrefs(prefs);
+    setCombo(pickCombo(items, prefs));
+  }
+
+  function addCombo() {
+    combo.forEach((c) => addToCart(c.item, c.variantName));
+    setComboOpen(false);
+    setCartOpen(true);
+  }
+
+  async function callStaff(type) {
+    try {
+      const res = await api.post(`/public/menu/${qrToken}/assist`, { type });
+      toast.success(res.data.message);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Please call the staff directly.');
+    }
+  }
+
   function getItemQty(itemId) {
     return cart.filter((c) => c.menuItemId === itemId).reduce((acc, c) => acc + c.quantity, 0);
   }
@@ -109,11 +181,12 @@ function QrMenuPage() {
 
   async function handlePlaceOrder(e) {
     e.preventDefault();
-    if (cart.length === 0) return;
+    if (cart.length === 0 || !orderingEnabled) return;
+    if (!orderKey.current) orderKey.current = `qr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     setPlacing(true);
     try {
       const res = await api.post(`/public/menu/${qrToken}/order`, {
-        idempotencyKey: `qr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        idempotencyKey: orderKey.current,
         customerName,
         customerPhone,
         notes,
@@ -126,6 +199,8 @@ function QrMenuPage() {
       });
       const order = res.data.data;
       setCart([]);
+      writeStore(cartStoreKey, []);
+      writeStore(`sd_last_${qrToken}`, { token: order.trackingToken, at: Date.now() });
       setCartOpen(false);
       toast.success('Order sent to the kitchen!');
       navigate(`/track/${order.trackingToken}`);
@@ -219,6 +294,44 @@ function QrMenuPage() {
 
       {/* Cute Easy Dish Cards */}
       <main className="max-w-3xl mx-auto px-4 py-5 space-y-3">
+        {!orderingEnabled && (
+          <div className="rounded-3xl bg-amber-50 border border-amber-200 p-4 text-sm font-bold text-amber-800">
+            Online ordering is paused. Please order with the staff.
+          </div>
+        )}
+        {lastOrder && Date.now() - lastOrder.at < 4 * 60 * 60 * 1000 && (
+          <button type="button" onClick={() => navigate(`/track/${lastOrder.token}`)} className="w-full p-3 rounded-2xl bg-blue-50 border border-blue-200 text-sm font-extrabold text-blue-700">
+            Track your last order →
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            setComboOpen(true);
+            suggestCombo();
+          }}
+          className="w-full p-4 rounded-3xl bg-gradient-to-r from-orange-500 to-rose-500 text-white sd-keep-white text-left flex items-center gap-3 shadow-lg"
+        >
+          <Sparkles className="w-7 h-7 shrink-0" />
+          <span>
+            <span className="block text-base font-extrabold">Can't decide? भूख मीटर</span>
+            <span className="block text-xs">Tell us people and budget, get a combo</span>
+          </span>
+        </button>
+        {table && orderingEnabled && (
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              ['waiter', 'Call waiter', BellRing],
+              ['water', 'Water', GlassWater],
+              ['bill', 'Get bill', Receipt],
+            ].map(([type, label, Icon]) => (
+              <button key={type} type="button" onClick={() => callStaff(type)} className="py-3 rounded-2xl bg-white border border-orange-100 text-xs font-extrabold text-slate-700 flex flex-col items-center gap-1 active:scale-95 transition">
+                <Icon className="w-5 h-5 text-orange-500" />
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {filteredItems.length === 0 ? (
           <div className="bg-white rounded-3xl border border-orange-100 p-8 text-center text-slate-500 text-sm">
             No matching dishes found right now.
@@ -255,15 +368,11 @@ function QrMenuPage() {
                   )}
                   <div className="flex items-center justify-between mt-3 gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-base font-extrabold text-slate-900">{formatMoney(item.price, sym)}</span>
+                      <span className="text-base font-extrabold text-slate-900">{formatMoney(item.variants?.length ? Math.min(...item.variants.map((v) => v.price)) : item.price, sym)}{item.variants?.length ? '+' : ''}</span>
                       {hasExtras && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setCustomizing(item);
-                            setSelectedVariant(item.variants?.[0]?.name || '');
-                            setSelectedAddons([]);
-                          }}
+                          onClick={() => openOptions(item)}
                           className="text-[11px] font-bold text-blue-600 inline-flex items-center gap-1 hover:underline"
                         >
                           <SlidersHorizontal className="w-3 h-3" /> Options
@@ -283,7 +392,7 @@ function QrMenuPage() {
                         <span className="w-5 text-center text-sm font-extrabold text-emerald-800">{qty}</span>
                         <button
                           type="button"
-                          onClick={() => addToCart(item)}
+                          onClick={() => handleAdd(item)}
                           className="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold sd-keep-white"
                         >
                           <Plus className="w-4 h-4" />
@@ -292,7 +401,7 @@ function QrMenuPage() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => addToCart(item)}
+                        onClick={() => handleAdd(item)}
                         className="px-4 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm inline-flex items-center gap-1 active:scale-95 transition sd-keep-white"
                       >
                         <Plus className="w-3.5 h-3.5" /> ADD
@@ -405,6 +514,55 @@ function QrMenuPage() {
         )}
       </Modal>
 
+      <Modal open={comboOpen} onClose={() => setComboOpen(false)} title="भूख मीटर" subtitle="Budget is per person, before tax" size="sm">
+        <div className="space-y-4">
+          {[
+            ['people', 'People', [[1, '1'], [2, '2'], [4, '4'], [6, '6']]],
+            ['budgetPerHead', 'Budget each', [[150, `${sym}150`], [250, `${sym}250`], [500, `${sym}500`]]],
+            ['vegOnly', 'Food', [[true, 'Veg only'], [false, 'Anything']]],
+          ].map(([field, label, options]) => (
+            <div key={field}>
+              <p className="sd-label">{label}</p>
+              <div className="flex gap-2">
+                {options.map(([value, text]) => (
+                  <button
+                    key={text}
+                    type="button"
+                    onClick={() => suggestCombo({ ...comboPrefs, [field]: value })}
+                    className={`flex-1 py-2 rounded-xl border-2 text-sm font-bold ${
+                      comboPrefs[field] === value ? 'border-orange-500 bg-orange-50 text-orange-700' : 'border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          {combo && combo.length === 0 && <p className="text-sm text-slate-500">Nothing fits this budget. Try a higher one.</p>}
+          {combo && combo.length > 0 && (
+            <>
+              <ul className="space-y-1.5">
+                {combo.map((c) => (
+                  <li key={c.item._id} className="flex justify-between text-sm font-bold text-slate-800">
+                    <span>{c.item.name}{c.variantName ? ` (${c.variantName})` : ''}</span>
+                    <span>{formatMoney(c.price, sym)}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => suggestCombo()} className="flex-1 py-3 rounded-2xl border-2 border-slate-200 text-sm font-extrabold text-slate-700">
+                  Shuffle
+                </button>
+                <button type="button" onClick={addCombo} className="flex-1 py-3 rounded-2xl bg-emerald-600 text-white sd-keep-white text-sm font-extrabold">
+                  Add all • {formatMoney(combo.reduce((acc, c) => acc + c.price, 0), sym)}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
+
       {/* Cart & Checkout Modal */}
       <Modal
         open={cartOpen}
@@ -487,7 +645,7 @@ function QrMenuPage() {
 
           <button
             type="submit"
-            disabled={placing}
+            disabled={placing || !orderingEnabled}
             className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg sd-keep-white"
           >
             <CheckCircle2 className="w-5 h-5" />

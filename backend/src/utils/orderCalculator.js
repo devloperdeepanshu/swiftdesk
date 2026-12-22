@@ -29,6 +29,7 @@ async function calculateOrderTotals({
   billDiscountType = 'none',
   billDiscountValue = 0,
   allowItemDiscounts = true,
+  requireVariant = false,
 }) {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     const err = new Error('Order must include at least one item.');
@@ -81,10 +82,17 @@ async function calculateOrderTotals({
       const variant = (menuItem.variants || []).find(
         (v) => v.name.toLowerCase() === String(raw.variantName).trim().toLowerCase()
       );
-      if (variant) {
-        unitPrice = Number(variant.price);
-        variantName = variant.name;
+      if (!variant) {
+        const err = new Error(`That size/option of "${menuItem.name}" is no longer available.`);
+        err.statusCode = 400;
+        throw err;
       }
+      unitPrice = Number(variant.price);
+      variantName = variant.name;
+    } else if (requireVariant && (menuItem.variants || []).length > 0) {
+      const err = new Error(`Please choose a size/option for "${menuItem.name}".`);
+      err.statusCode = 400;
+      throw err;
     }
 
     const resolvedAddons = [];

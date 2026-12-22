@@ -2,7 +2,7 @@ const Table = require('../models/Table');
 const Order = require('../models/Order');
 const { sanitizeString, isValidObjectId } = require('../middleware/validate');
 const { generateSecureToken } = require('../utils/generators');
-const { emitToRestaurant } = require('../utils/notifications');
+const { emitToRestaurant, emitOrderTrackingUpdate } = require('../utils/notifications');
 
 async function listTables(req, res, next) {
   try {
@@ -136,18 +136,31 @@ async function closeTable(req, res, next) {
       return res.status(404).json({ success: false, message: 'Table not found.' });
     }
 
-    if (table.activeOrderId) {
-      const activeOrder = await Order.findOne({ _id: table.activeOrderId, restaurantId: req.restaurantId });
-      if (activeOrder && activeOrder.status !== 'completed' && activeOrder.status !== 'cancelled') {
-        activeOrder.status = 'completed';
-        activeOrder.statusHistory.push({
-          status: 'completed',
-          changedAt: new Date(),
-          changedByName: req.user.name,
-        });
-        await activeOrder.save();
-        emitToRestaurant(req.restaurantId, 'order:updated', activeOrder);
-      }
+    const activeOrders = await Order.find({
+      restaurantId: req.restaurantId,
+      tableId: table._id,
+      status: { $in: ['pending', 'accepted', 'preparing', 'ready'] },
+    });
+
+    const unpaid = activeOrders.filter((o) => o.paymentStatus !== 'paid');
+    if (unpaid.length > 0 && req.body?.force !== true) {
+      const due = Math.round(unpaid.reduce((sum, o) => sum + o.grandTotal, 0) * 100) / 100;
+      return res.status(409).json({
+        success: false,
+        code: 'UNPAID_ORDERS',
+        message: `Table ${table.tableNumber} has ${unpaid.length} unpaid order(s) worth ${req.restaurant.currencySymbol}${due}.`,
+      });
+    }
+
+    for (const order of activeOrders) {
+      order.status = 'completed';
+      order.statusHistory.push({ status: 'completed', changedAt: new Date(), changedByName: req.user.name });
+      await order.save();
+      emitToRestaurant(req.restaurantId, 'order:updated', order);
+      emitOrderTrackingUpdate(order.trackingToken, {
+        status: order.status,
+        statusHistory: order.statusHistory,
+      });
     }
 
     table.status = 'available';

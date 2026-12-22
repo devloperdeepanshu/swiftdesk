@@ -236,7 +236,7 @@ async function runTests() {
       const qrOrder = await request(baseUrl, 'POST', `/api/public/menu/${table4.qrToken}/order`, {
         body: {
           customerName: 'Guest 4',
-          items: [{ menuItemId: itemA.data.data._id, quantity: 1 }],
+          items: [{ menuItemId: itemA.data.data._id, variantName: 'Large', quantity: 1 }],
         },
       });
       assert.strictEqual(qrOrder.status, 201);

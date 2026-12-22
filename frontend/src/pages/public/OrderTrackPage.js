@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { CheckCircle2, Clock, ChefHat, BellRing, Sparkles } from 'lucide-react';
 import api from '../../services/api';
@@ -22,18 +22,34 @@ function OrderTrackPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const load = useCallback(
+    () =>
+      api
+        .get(`/public/track/${trackingToken}`)
+        .then((res) => {
+          setOrder(res.data.data);
+          setError('');
+        })
+        .catch((err) => setError(err.response?.data?.message || 'Tracking link not found.'))
+        .finally(() => setLoading(false)),
+    [trackingToken]
+  );
+
   useEffect(() => {
-    api
-      .get(`/public/track/${trackingToken}`)
-      .then((res) => setOrder(res.data.data))
-      .catch((err) => setError(err.response?.data?.message || 'Tracking link not found.'))
-      .finally(() => setLoading(false));
-  }, [trackingToken]);
+    load();
+    // Phones pause sockets when the screen locks, so refresh on return.
+    const onVisible = () => document.visibilityState === 'visible' && load();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [load]);
 
   useEffect(() => {
     if (!trackingToken) return undefined;
     const s = createSocket();
-    s.on('connect', () => s.emit('join:track', { trackingToken }));
+    s.on('connect', () => {
+      s.emit('join:track', { trackingToken });
+      load();
+    });
     s.on('order:track_update', (update) => {
       setOrder((prev) => (prev ? { ...prev, ...update } : prev));
     });
@@ -41,11 +57,11 @@ function OrderTrackPage() {
       s.emit('leave:track', { trackingToken });
       s.disconnect();
     };
-  }, [trackingToken]);
+  }, [trackingToken, load]);
 
   if (loading) return <LoadingScreen label="Checking your order status..." />;
 
-  if (error || !order) {
+  if (!order) {
     return (
       <div className="sd-light min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <SwiftDeskLogo size="md" stacked theme="light" />

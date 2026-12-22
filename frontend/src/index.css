@@ -35,6 +35,12 @@
   }
 }
 
+/* No dark strip on overscroll behind light screens */
+html:has(.sd-light),
+body:has(.sd-light) {
+  background: #fffbf5;
+}
+
 @layer components {
   /* Dark sci-fi theme (Landing Page, Login, Super Admin) */
   .sd-card {
@@ -204,6 +210,16 @@
   .sd-light strong.text-white {
     color: #0f172a;
   }
+  /* Pale dark-theme accents are unreadable on the light workspace */
+  .sd-light .text-emerald-300, .sd-light .text-emerald-400 { color: #047857; }
+  .sd-light .text-amber-300, .sd-light .text-amber-400 { color: #b45309; }
+  .sd-light .text-rose-300, .sd-light .text-rose-400 { color: #be123c; }
+  .sd-light .text-sky-300, .sd-light .text-blue-400 { color: #0369a1; }
+  .sd-light .text-purple-300 { color: #7e22ce; }
+  .sd-light .sd-surface-soft .text-white,
+  .sd-light .bg-navy-900 .text-white,
+  .sd-light .bg-navy-800 .text-white { color: #0f172a; }
+
   .sd-light button.sd-btn-primary,
   .sd-light button.sd-btn-primary *,
   .sd-light a.sd-btn-primary,

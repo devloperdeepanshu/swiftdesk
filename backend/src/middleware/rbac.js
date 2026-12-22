@@ -34,6 +34,15 @@ function requirePermission(permissionKey, fallbackRoles = ['owner']) {
   };
 }
 
+function isSubscriptionExpired(sub) {
+  if (!sub) return false;
+  const now = new Date();
+  if (sub.status === 'expired' || sub.status === 'cancelled') return true;
+  if (sub.status === 'trial') return Boolean(sub.trialEndAt && new Date(sub.trialEndAt) < now);
+  if (sub.status === 'active') return Boolean(sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) < now);
+  return false;
+}
+
 function requireActiveSubscription(req, res, next) {
   const sub = req.subscription;
   if (!sub) {
@@ -86,4 +95,5 @@ module.exports = {
   requirePermission,
   requireActiveSubscription,
   requireModule,
+  isSubscriptionExpired,
 };

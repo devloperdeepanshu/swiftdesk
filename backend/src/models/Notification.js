@@ -12,7 +12,7 @@ const notificationSchema = new mongoose.Schema(
     message: { type: String, required: true, trim: true, maxlength: 400 },
     type: {
       type: String,
-      enum: ['order_new', 'order_accepted', 'order_ready', 'order_completed', 'payment', 'account', 'subscription'],
+      enum: ['order_new', 'order_accepted', 'order_ready', 'order_completed', 'payment', 'account', 'subscription', 'assist'],
       default: 'order_new',
     },
     link: { type: String, default: '' },

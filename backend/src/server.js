@@ -11,7 +11,9 @@ async function bootstrapDefaults() {
   await ensureDefaultPlans();
 
   const existingAdmin = await SuperAdmin.findOne({ email: env.superAdminEmail.toLowerCase() });
-  if (!existingAdmin) {
+  if (!existingAdmin && env.isProd && !process.env.SUPER_ADMIN_PASSWORD) {
+    console.warn('SUPER_ADMIN_PASSWORD is not set; skipping Super Admin creation with the public default.');
+  } else if (!existingAdmin) {
     const passwordHash = await bcrypt.hash(env.superAdminPassword, 12);
     await SuperAdmin.create({
       name: env.superAdminName,

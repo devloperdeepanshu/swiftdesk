@@ -46,9 +46,12 @@ function TablesPage() {
     if (!socket) return undefined;
     const onUpd = () => loadTables();
     socket.on('table:updated', onUpd);
+    // Events missed while disconnected are recovered by reloading after every re-join.
+    socket.on('joined:restaurant', loadTables);
     socket.on('order:new', onUpd);
     return () => {
       socket.off('table:updated', onUpd);
+      socket.off('joined:restaurant', loadTables);
       socket.off('order:new', onUpd);
     };
   }, [socket, loadTables]);
@@ -71,12 +74,18 @@ function TablesPage() {
     }
   }
 
-  async function handleCloseTable(tbl) {
+  async function handleCloseTable(tbl, force = false) {
     try {
-      await api.post(`/tables/${tbl._id}/close`);
+      await api.post(`/tables/${tbl._id}/close`, { force });
       toast.success(`Table ${tbl.tableNumber} marked available.`);
       loadTables();
     } catch (err) {
+      if (err.response?.data?.code === 'UNPAID_ORDERS') {
+        if (window.confirm(`${err.response.data.message}\nClose the table without recording payment?`)) {
+          handleCloseTable(tbl, true);
+        }
+        return;
+      }
       toast.error(err.response?.data?.message || 'Failed to close table.');
     }
   }

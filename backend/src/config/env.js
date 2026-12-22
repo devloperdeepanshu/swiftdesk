@@ -3,6 +3,9 @@ const dotenv = require('dotenv');
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+// Order numbers, "today" and reports follow the restaurant's clock, not the host's UTC.
+process.env.TZ = process.env.APP_TZ || 'Asia/Kolkata';
+
 const DEFAULT_LIVE_FRONTEND = 'https://swiftdesk-oxa9.onrender.com';
 const DEFAULT_CORS_ORIGINS = [
   'http://localhost:3000',

@@ -6,6 +6,7 @@ import { SocketProvider } from './context/SocketContext';
 import { SuperAdminProvider } from './context/SuperAdminContext';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import SuperAdminRoute from './components/common/SuperAdminRoute';
+import StaffAlerts from './components/common/StaffAlerts';
 import AppLayout from './components/layout/AppLayout';
 import SuperAdminLayout from './components/layout/SuperAdminLayout';
 
@@ -48,6 +49,7 @@ function App() {
         <AuthProvider>
           <SocketProvider>
             <SuperAdminProvider>
+              <StaffAlerts />
               <Routes>
                 {/* Public Routes */}
                 <Route path="/" element={<LandingPage />} />

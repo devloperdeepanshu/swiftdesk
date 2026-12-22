@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -20,11 +20,15 @@ export function ToastProvider({ children }) {
     [removeToast]
   );
 
-  const toast = {
-    success: (msg, dur) => showToast(msg, 'success', dur),
-    error: (msg, dur) => showToast(msg, 'error', dur || 4800),
-    info: (msg, dur) => showToast(msg, 'info', dur),
-  };
+  // Stable identity: pages list `toast` as an effect dependency.
+  const toast = useMemo(
+    () => ({
+      success: (msg, dur) => showToast(msg, 'success', dur),
+      error: (msg, dur) => showToast(msg, 'error', dur || 4800),
+      info: (msg, dur) => showToast(msg, 'info', dur),
+    }),
+    [showToast]
+  );
 
   return (
     <ToastContext.Provider value={toast}>
