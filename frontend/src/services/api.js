@@ -9,9 +9,19 @@ const isLocalhost =
 
 const DEFAULT_BASE = isLocalhost ? LOCAL_BACKEND_URL : LIVE_BACKEND_URL;
 
-export const ASSET_URL = (process.env.REACT_APP_ASSET_URL || DEFAULT_BASE).replace(/\/+$/, '');
-export const SOCKET_URL = (process.env.REACT_APP_SOCKET_URL || DEFAULT_BASE).replace(/\/+$/, '');
-export const API_URL = (process.env.REACT_APP_API_URL || `${DEFAULT_BASE}/api`).replace(/\/+$/, '');
+function resolveServiceUrl(envValue, fallback) {
+  const cleaned = String(envValue || '').trim().replace(/\/+$/, '');
+  if (!cleaned) return fallback;
+  // Never let a build-time localhost env var break the live deployed site
+  if (!isLocalhost && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(cleaned)) {
+    return fallback;
+  }
+  return cleaned;
+}
+
+export const ASSET_URL = resolveServiceUrl(process.env.REACT_APP_ASSET_URL, DEFAULT_BASE);
+export const SOCKET_URL = resolveServiceUrl(process.env.REACT_APP_SOCKET_URL, DEFAULT_BASE);
+export const API_URL = resolveServiceUrl(process.env.REACT_APP_API_URL, `${DEFAULT_BASE}/api`);
 
 const api = axios.create({
   baseURL: API_URL,
