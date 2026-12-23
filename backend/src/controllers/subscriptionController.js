@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const https = require('https');
 const Razorpay = require('razorpay');
 const SubscriptionPlan = require('../models/SubscriptionPlan');
 const Subscription = require('../models/Subscription');
@@ -33,31 +34,89 @@ function verifyHmacSignature(payload, providedSignature, secret) {
   return crypto.timingSafeEqual(a, b);
 }
 
-function mapRazorpayError(err) {
+function getServerOutboundIp() {
+  return new Promise((resolve) => {
+    const req = https.get('https://api.ipify.org?format=text', { timeout: 3000 }, (res) => {
+      let d = '';
+      res.on('data', (c) => { d += c; });
+      res.on('end', () => resolve(d.trim() || 'unknown'));
+    });
+    req.on('error', () => resolve('unknown'));
+    req.on('timeout', () => { req.destroy(); resolve('unknown'); });
+  });
+}
+
+function callRazorpayDirectHttps(payload) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify(payload);
+    const auth = Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString('base64');
+    const req = https.request(
+      {
+        hostname: 'api.razorpay.com',
+        path: '/v1/orders',
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${auth}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+        },
+        timeout: 12000,
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => { data += chunk; });
+        res.on('end', () => {
+          try {
+            const parsed = JSON.parse(data);
+            if (res.statusCode >= 200 && res.statusCode < 300) {
+              return resolve(parsed);
+            }
+            const err = new Error(parsed?.error?.description || 'Razorpay order creation failed.');
+            err.statusCode = res.statusCode;
+            err.error = parsed?.error || {};
+            return reject(err);
+          } catch (e) {
+            const err = new Error(`Razorpay non-JSON response (HTTP ${res.statusCode})`);
+            err.statusCode = res.statusCode;
+            return reject(err);
+          }
+        });
+      }
+    );
+    req.on('error', reject);
+    req.on('timeout', () => { req.destroy(); reject(new Error('Razorpay request timed out')); });
+    req.write(body);
+    req.end();
+  });
+}
+
+function mapRazorpayError(err, outboundIp = '') {
   const status = Number(err?.statusCode || err?.error?.statusCode || 0);
   const code = err?.error?.code || '';
+  const reason = err?.error?.reason || '';
+  const source = err?.error?.source || '';
+  const step = err?.error?.step || '';
   const description =
     err?.error?.description || err?.description || err?.message || 'Razorpay order creation failed.';
-  console.error('Razorpay order error:', {
-    statusCode: status,
-    code,
-    description,
-    reason: err?.error?.reason || '',
-    source: err?.error?.source || '',
-  });
+  const details = { statusCode: status, code, description, reason, source, step, outboundIp };
+  console.error('Razorpay order error:', details);
+
   if (status === 401 || /authentication failed/i.test(description)) {
     return {
       statusCode: 502,
       message: 'Razorpay authentication failed. Please check your Razorpay API keys.',
+      details,
     };
   }
   if (status === 403 || /access denied/i.test(description)) {
     return {
       statusCode: 403,
-      message: `Razorpay returned Access Denied (HTTP ${status || 403}). This usually means IP whitelisting or WAF/region restriction on Render's outbound IP, or an API key permission restriction in Razorpay Dashboard.`,
+      message: `Razorpay Access Denied (HTTP ${status || 403}, code: ${code || 'n/a'}, reason: ${reason || 'n/a'}, outboundIp: ${outboundIp || 'unknown'}).`,
+      details,
     };
   }
-  return { statusCode: 500, message: description };
+  return { statusCode: 500, message: description, details };
 }
 
 async function listPublicPlans(req, res, next) {
@@ -131,26 +190,47 @@ async function createCheckoutOrder(req, res, next) {
     const subscription = await Subscription.findOne({ restaurantId: req.restaurantId });
     const receipt = `sd_${String(req.restaurantId).slice(-6)}_${Date.now()}`;
 
+    const orderPayload = {
+      amount: amountPaise,
+      currency: plan.currency || 'INR',
+      receipt,
+      notes: {
+        restaurantId: String(req.restaurantId),
+        planCode: plan.code,
+        billingCycle,
+      },
+    };
+
     const razorpay = getRazorpayClient();
     let rzpOrder;
     try {
-      rzpOrder = await razorpay.orders.create({
-        amount: amountPaise,
-        currency: plan.currency || 'INR',
-        receipt,
-        notes: {
-          restaurantId: String(req.restaurantId),
-          planCode: plan.code,
-          billingCycle,
-        },
-      });
-    } catch (rzpErr) {
-      const mapped = mapRazorpayError(rzpErr);
-      return res.status(mapped.statusCode).json({
-        success: false,
-        code: mapped.statusCode === 502 ? 'RAZORPAY_AUTH_FAILED' : 'RAZORPAY_ORDER_FAILED',
-        message: mapped.message,
-      });
+      rzpOrder = await razorpay.orders.create(orderPayload);
+    } catch (sdkErr) {
+      const desc = sdkErr?.error?.description || sdkErr?.description || sdkErr?.message || '';
+      if (/access denied/i.test(desc)) {
+        try {
+          // Retry once via clean direct HTTPS request in case SDK headers tripped WAF
+          rzpOrder = await callRazorpayDirectHttps(orderPayload);
+        } catch (directErr) {
+          const outboundIp = await getServerOutboundIp();
+          const mapped = mapRazorpayError(directErr, outboundIp);
+          return res.status(mapped.statusCode).json({
+            success: false,
+            code: mapped.statusCode === 502 ? 'RAZORPAY_AUTH_FAILED' : 'RAZORPAY_ORDER_FAILED',
+            message: mapped.message,
+            details: mapped.details,
+          });
+        }
+      } else {
+        const outboundIp = await getServerOutboundIp();
+        const mapped = mapRazorpayError(sdkErr, outboundIp);
+        return res.status(mapped.statusCode).json({
+          success: false,
+          code: mapped.statusCode === 502 ? 'RAZORPAY_AUTH_FAILED' : 'RAZORPAY_ORDER_FAILED',
+          message: mapped.message,
+          details: mapped.details,
+        });
+      }
     }
 
     const record = await SubscriptionPayment.create({
