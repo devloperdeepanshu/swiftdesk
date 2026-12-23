@@ -90,7 +90,7 @@ function SuperAdminPlansPage() {
           <div key={p.code} className="sd-card p-5 space-y-3">
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="text-lg font-bold text-white">{p.name}</h3>
+                <h3 className="text-lg font-bold text-white">{p.name}{p.isActive === false ? ' (hidden)' : ''}</h3>
                 <p className="text-[11px] uppercase text-slate-500">code: {p.code}</p>
               </div>
               <button type="button" onClick={() => openEdit(p)} className="sd-btn-secondary !py-1.5 !px-2.5 !text-xs">
@@ -166,6 +166,10 @@ function SuperAdminPlansPage() {
               </label>
             ))}
           </div>
+          <label className="flex items-center gap-2 text-xs text-slate-300">
+            <input type="checkbox" checked={form.isActive !== false} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
+            Plan is available to buy
+          </label>
           <button type="submit" className="sd-btn-primary w-full">Save Plan</button>
         </form>
       </Modal>

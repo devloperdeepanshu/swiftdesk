@@ -228,7 +228,8 @@ async function assignRestaurantPlan(req, res, next) {
         currentPeriodStart: now,
         currentPeriodEnd: endDate,
         renewalDate: endDate,
-        trialEndAt: billingCycle === 'trial' ? endDate : null,
+        trialEndAt: status === 'trial' ? endDate : null,
+        cancelledAt: null,
         limitsSnapshot: { ...plan.limits },
         modulesSnapshot: { ...plan.modules },
       },
@@ -248,6 +249,63 @@ async function assignRestaurantPlan(req, res, next) {
     });
 
     return res.json({ success: true, message: 'Subscription updated.', data: sub });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function changeSubscription(req, res, next) {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid restaurant ID.' });
+    }
+    const sub = await Subscription.findOne({ restaurantId: req.params.id });
+    if (!sub) {
+      return res.status(404).json({ success: false, message: 'No subscription yet. Assign a plan first.' });
+    }
+    const { action } = req.body || {};
+    const now = new Date();
+
+    if (action === 'cancel') {
+      sub.status = 'cancelled';
+      sub.cancelledAt = now;
+    } else if (action === 'extend') {
+      const days = Math.floor(Number(req.body.days));
+      if (!(days >= 1 && days <= 1095)) {
+        return res.status(400).json({ success: false, message: 'Days must be between 1 and 1095.' });
+      }
+      // Add on top of whatever is still left; a lapsed subscription restarts from today.
+      const isTrial = sub.status === 'trial';
+      const currentEnd = isTrial ? sub.trialEndAt : sub.currentPeriodEnd;
+      const live = (isTrial || sub.status === 'active') && currentEnd > now;
+      const end = new Date((live ? currentEnd : now).getTime() + days * 24 * 60 * 60 * 1000);
+      if (isTrial) sub.trialEndAt = end;
+      else sub.status = 'active';
+      sub.currentPeriodEnd = end;
+      sub.renewalDate = end;
+      sub.cancelledAt = null;
+    } else {
+      return res.status(400).json({ success: false, message: 'Unknown action.' });
+    }
+    await sub.save();
+
+    await logAudit({
+      restaurantId: req.params.id,
+      actorType: 'super_admin',
+      actorId: req.superAdmin._id,
+      actorName: req.superAdmin.name,
+      action: action === 'cancel' ? 'PLAN_CANCELLED_BY_ADMIN' : 'PLAN_EXTENDED_BY_ADMIN',
+      entity: 'Subscription',
+      entityId: sub._id,
+      details: { days: req.body.days },
+      ipAddress: req.ip,
+    });
+
+    return res.json({
+      success: true,
+      message: action === 'cancel' ? 'Subscription cancelled.' : 'Subscription extended.',
+      data: sub,
+    });
   } catch (err) {
     next(err);
   }
@@ -403,6 +461,7 @@ async function updateRestaurantApk(req, res, next) {
 }
 
 module.exports = {
+  changeSubscription,
   login,
   me,
   getOverview,

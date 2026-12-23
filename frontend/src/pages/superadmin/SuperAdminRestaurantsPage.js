@@ -3,6 +3,7 @@ import { Search, ShieldAlert, CheckCircle2, Layers, Smartphone } from 'lucide-re
 import superAdminApi from '../../services/superAdminApi';
 import { useToast } from '../../context/ToastContext';
 import StatusBadge from '../../components/common/StatusBadge';
+import { formatDateTime } from '../../utils/format';
 import Modal from '../../components/common/Modal';
 
 function SuperAdminRestaurantsPage() {
@@ -15,6 +16,27 @@ function SuperAdminRestaurantsPage() {
   const [assignForm, setAssignForm] = useState({ planCode: 'growth', billingCycle: 'monthly', status: 'active', durationDays: 30 });
   const [apkModal, setApkModal] = useState(null);
   const [apkForm, setApkForm] = useState({ appDisplayName: '', androidApkUrl: '' });
+
+  async function changeSubscription(r, body) {
+    try {
+      const res = await superAdminApi.patch(`/restaurants/${r._id}/subscription`, body);
+      toast.success(res.data.message);
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not update subscription.');
+    }
+  }
+
+  function extendPlan(r) {
+    const days = window.prompt(`Extend ${r.name} by how many days?`, '30');
+    if (days) changeSubscription(r, { action: 'extend', days: Number(days) });
+  }
+
+  function cancelPlan(r) {
+    if (window.confirm(`Cancel the plan for ${r.name}? Their ordering stops immediately.`)) {
+      changeSubscription(r, { action: 'cancel' });
+    }
+  }
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -88,79 +110,68 @@ function SuperAdminRestaurantsPage() {
         </select>
       </div>
 
-      <div className="sd-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="text-[11px] uppercase tracking-wider text-slate-400 border-b border-subtle bg-navy-900/60">
-                <th className="px-4 py-3">Restaurant</th>
-                <th className="px-4 py-3">Plan / Sub</th>
-                <th className="px-4 py-3">Usage</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-subtle/60">
-              {restaurants.map((r) => (
-                <tr key={r._id} className="hover:bg-white/[0.02]">
-                  <td className="px-4 py-3">
-                    <p className="font-bold text-white">{r.name}</p>
-                    <p className="text-slate-400">{r.ownerName} · {r.email}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-brand-cyan">{r.subscription?.planName || 'None'}</p>
-                    {r.subscription && <StatusBadge status={r.subscription.status} />}
-                  </td>
-                  <td className="px-4 py-3 text-slate-300">
-                    {r.usage.staffCount} staff · {r.usage.tableCount} tables · {r.usage.orderCount} orders
-                  </td>
-                  <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="inline-flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setApkModal(r);
-                          setApkForm({ appDisplayName: r.appDisplayName || r.name, androidApkUrl: r.androidApkUrl || '' });
-                        }}
-                        className="sd-btn-secondary !py-1.5 !px-2.5 !text-xs"
-                        title="Set Branded Android APK URL"
-                      >
-                        <Smartphone className="w-3.5 h-3.5" /> APK
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAssignModal(r);
-                          setAssignForm({
-                            planCode: r.subscription?.planCode || 'growth',
-                            billingCycle: 'monthly',
-                            status: 'active',
-                            durationDays: 30,
-                          });
-                        }}
-                        className="sd-btn-secondary !py-1.5 !px-2.5 !text-xs"
-                      >
-                        <Layers className="w-3.5 h-3.5" /> Plan
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleStatus(r)}
-                        className={r.status === 'active' ? 'sd-btn-danger !py-1.5 !px-2.5 !text-xs' : 'sd-btn-primary !py-1.5 !px-2.5 !text-xs'}
-                      >
-                        {r.status === 'active' ? (
-                          <><ShieldAlert className="w-3.5 h-3.5" /> Suspend</>
-                        ) : (
-                          <><CheckCircle2 className="w-3.5 h-3.5" /> Reactivate</>
-                        )}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {/* Cards, not a table: every action stays visible on a phone. */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        {restaurants.length === 0 && <p className="text-sm text-slate-400">No restaurants found.</p>}
+        {restaurants.map((r) => {
+          const sub = r.subscription;
+          const ends = sub && (sub.status === 'trial' ? sub.trialEndAt : sub.currentPeriodEnd);
+          return (
+            <div key={r._id} className="sd-card p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-bold text-white">{r.name}</p>
+                  <p className="text-xs text-slate-400 break-all">{r.ownerName} · {r.email}</p>
+                  <p className="text-xs text-slate-400">{r.phone}</p>
+                </div>
+                <StatusBadge status={r.status} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-semibold text-brand-cyan">{sub?.planName || 'No plan'}</span>
+                {sub && <StatusBadge status={sub.status} />}
+                {ends && <span className="text-slate-400">ends {formatDateTime(ends)}</span>}
+              </div>
+              <p className="text-xs text-slate-300">
+                {r.usage.staffCount} staff · {r.usage.tableCount} tables · {r.usage.orderCount} orders
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssignModal(r);
+                    setAssignForm({ planCode: sub?.planCode || 'growth', billingCycle: 'monthly', status: 'active', durationDays: 30 });
+                  }}
+                  className="sd-btn-primary !py-2 !px-2 !text-xs"
+                >
+                  <Layers className="w-3.5 h-3.5" /> {sub ? 'Change plan' : 'Assign plan'}
+                </button>
+                <button type="button" disabled={!sub} onClick={() => extendPlan(r)} className="sd-btn-secondary !py-2 !px-2 !text-xs">
+                  Extend
+                </button>
+                <button type="button" disabled={!sub || sub.status === 'cancelled'} onClick={() => cancelPlan(r)} className="sd-btn-danger !py-2 !px-2 !text-xs">
+                  Cancel plan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setApkModal(r);
+                    setApkForm({ appDisplayName: r.appDisplayName || r.name, androidApkUrl: r.androidApkUrl || '' });
+                  }}
+                  className="sd-btn-secondary !py-2 !px-2 !text-xs"
+                >
+                  <Smartphone className="w-3.5 h-3.5" /> APK
+                </button>
+                <button type="button" onClick={() => toggleStatus(r)} className={`${r.status === 'active' ? 'sd-btn-danger' : 'sd-btn-primary'} !py-2 !px-2 !text-xs`}>
+                  {r.status === 'active' ? (
+                    <><ShieldAlert className="w-3.5 h-3.5" /> Suspend</>
+                  ) : (
+                    <><CheckCircle2 className="w-3.5 h-3.5" /> Reactivate</>
+                  )}
+                </button>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       <Modal open={Boolean(assignModal)} onClose={() => setAssignModal(null)} title={`Assign Plan — ${assignModal?.name || ''}`} size="sm">

@@ -31,7 +31,7 @@ function SuperAdminLayout({ children }) {
           </span>
         </div>
 
-        <nav className="flex lg:flex-col gap-1 p-3 overflow-x-auto flex-1">
+        <nav className="flex flex-wrap content-start lg:flex-col lg:flex-nowrap gap-1 p-3 flex-1">
           {items.map((item) => {
             const Icon = item.icon;
             return (
@@ -51,6 +51,9 @@ function SuperAdminLayout({ children }) {
               </NavLink>
             );
           })}
+          <button type="button" onClick={handleLogout} className="lg:hidden flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-rose-300">
+            <LogOut className="w-4 h-4" /> Log out
+          </button>
         </nav>
 
         <div className="hidden lg:flex items-center justify-between p-4 border-t border-subtle">
