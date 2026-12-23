@@ -122,6 +122,13 @@ async function runTests() {
       });
       assert.strictEqual(authRes.status, 401);
 
+      // Setup cannot finish with an empty menu.
+      const cat = await request(baseUrl, 'POST', '/api/categories', { token: tokenA, body: { name: 'Setup' } });
+      await request(baseUrl, 'POST', '/api/menu-items', {
+        token: tokenA,
+        body: { name: 'Water', categoryId: cat.data.data._id, price: 20 },
+      });
+
       const obA = await request(baseUrl, 'POST', '/api/restaurant/onboarding', {
         token: tokenA,
         body: {

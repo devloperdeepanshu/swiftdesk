@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Crown, Check, AlertCircle, Calendar, ShieldCheck } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -135,6 +136,12 @@ function SubscriptionPage() {
           <p className="text-sm text-slate-400">Manage your SwiftDesk SaaS plan, limits, renewals and payment history.</p>
         </div>
       </div>
+
+      {restaurant && !restaurant.onboardingCompleted && (
+        <Link to="/app/onboarding" className="sd-btn-primary w-full">
+          Continue restaurant setup →
+        </Link>
+      )}
 
       {data?.gatewayConfigured && data?.testMode && (
         <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 flex items-start gap-3 text-xs text-blue-900">

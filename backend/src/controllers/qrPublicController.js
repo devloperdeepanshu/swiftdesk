@@ -69,6 +69,7 @@ async function getPublicMenu(req, res, next) {
           taxInclusive: restaurant.taxInclusive,
           openingHours: restaurant.openingHours,
           menuTheme: restaurant.menuTheme,
+          offers: restaurant.offers || [],
         },
         table: table
           ? {

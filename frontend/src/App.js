@@ -139,7 +139,7 @@ function App() {
                 <Route
                   path="/app/subscription"
                   element={
-                    <ProtectedRoute roles={['owner']}>
+                    <ProtectedRoute roles={['owner']} allowIncompleteOnboarding>
                       <AppLayout><SubscriptionPage /></AppLayout>
                     </ProtectedRoute>
                   }

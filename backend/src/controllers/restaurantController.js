@@ -3,6 +3,7 @@ const Table = require('../models/Table');
 const { sanitizeString } = require('../middleware/validate');
 const { generateSecureToken } = require('../utils/generators');
 const AuditLog = require('../models/AuditLog');
+const MenuItem = require('../models/MenuItem');
 const { logAudit } = require('../utils/audit');
 
 const CURRENCY_SYMBOLS = {
@@ -24,6 +25,23 @@ async function getProfile(req, res) {
       subscription: req.subscription,
     },
   });
+}
+
+function cleanOffers(offers) {
+  return offers
+    .slice(0, 6)
+    .map((o) => ({ title: sanitizeString(o?.title, 80), detail: sanitizeString(o?.detail, 160) }))
+    .filter((o) => o.title);
+}
+
+function cleanTheme(theme) {
+  const { style, welcomeText, showWelcome, accentColor } = theme;
+  return {
+    style: ['auto', 'classic', 'luxury', 'funky'].includes(style) ? style : 'auto',
+    welcomeText: sanitizeString(welcomeText, 80),
+    showWelcome: showWelcome !== false,
+    accentColor: /^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : '',
+  };
 }
 
 async function completeOnboarding(req, res, next) {
@@ -77,6 +95,13 @@ async function completeOnboarding(req, res, next) {
         roundOffGrandTotal: body.billingPreferences.roundOffGrandTotal !== false,
       };
     }
+
+    const dishes = await MenuItem.countDocuments({ restaurantId: r._id });
+    if (dishes === 0) {
+      return res.status(400).json({ success: false, message: 'Add at least one dish to your menu first.' });
+    }
+    if (Array.isArray(body.offers)) r.offers = cleanOffers(body.offers);
+    if (body.menuTheme && typeof body.menuTheme === 'object') r.menuTheme = cleanTheme(body.menuTheme);
 
     const requestedTables = Math.max(0, Math.min(200, Math.floor(Number(body.initialTableCount || 0))));
     r.initialTableCount = requestedTables;
@@ -202,15 +227,8 @@ async function updateSettings(req, res, next) {
       };
     }
 
-    if (body.menuTheme && typeof body.menuTheme === 'object') {
-      const { style, welcomeText, showWelcome, accentColor } = body.menuTheme;
-      r.menuTheme = {
-        style: ['auto', 'classic', 'luxury', 'funky'].includes(style) ? style : 'auto',
-        welcomeText: sanitizeString(welcomeText, 80),
-        showWelcome: showWelcome !== false,
-        accentColor: /^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : '',
-      };
-    }
+    if (body.menuTheme && typeof body.menuTheme === 'object') r.menuTheme = cleanTheme(body.menuTheme);
+    if (Array.isArray(body.offers)) r.offers = cleanOffers(body.offers);
 
     await r.save();
 

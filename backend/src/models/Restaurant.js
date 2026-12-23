@@ -52,6 +52,18 @@ const restaurantSchema = new mongoose.Schema(
       showWelcome: { type: Boolean, default: true },
       accentColor: { type: String, default: '', maxlength: 7 },
     },
+    offers: {
+      type: [
+        new mongoose.Schema(
+          {
+            title: { type: String, required: true, trim: true, maxlength: 80 },
+            detail: { type: String, default: '', trim: true, maxlength: 160 },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
     androidApkUrl: { type: String, default: '', trim: true },
     appDisplayName: { type: String, default: '', trim: true, maxlength: 40 },
     onboardingCompleted: { type: Boolean, default: false },

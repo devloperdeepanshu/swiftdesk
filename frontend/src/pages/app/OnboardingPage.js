@@ -1,10 +1,17 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Building2, Receipt, Clock, Upload, CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Upload, CheckCircle2, ArrowRight, ArrowLeft, PartyPopper } from 'lucide-react';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import api, { resolveAssetUrl } from '../../services/api';
+
+import OffersEditor from '../../components/setup/OffersEditor';
+import QuickMenu from '../../components/setup/QuickMenu';
+import QuickStaff from '../../components/setup/QuickStaff';
+
+const STEPS = ['Business', 'Style', 'Menu', 'Offers', 'Tax', 'Tables', 'Staff'];
+const LAST = STEPS.length;
 
 const BUSINESS_TYPES = [
   'Restaurant',
@@ -19,11 +26,16 @@ const BUSINESS_TYPES = [
 ];
 
 function OnboardingPage() {
-  const { restaurant, setRestaurant, refreshProfile } = useAuth();
+  const { restaurant, subscription, setRestaurant, refreshProfile } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
-  const [step, setStep] = useState(1);
+  // Step 0 is the "plan started" screen.
+  const [step, setStep] = useState(0);
+  const [done, setDone] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const [items, setItems] = useState([]);
+  const [staff, setStaff] = useState([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState({
@@ -44,6 +56,8 @@ function OnboardingPage() {
       close: restaurant?.openingHours?.close || '23:00',
     },
     initialTableCount: 8,
+    offers: (restaurant?.offers || []).map((o) => ({ title: o.title, detail: o.detail || '' })),
+    menuTheme: { style: 'auto', welcomeText: '', showWelcome: true, accentColor: '' },
     billingPreferences: {
       billPrefix: restaurant?.billingPreferences?.billPrefix || 'SD',
       receiptHeader: restaurant?.billingPreferences?.receiptHeader || '',
@@ -53,6 +67,34 @@ function OnboardingPage() {
       roundOffGrandTotal: true,
     },
   });
+
+  const loadMenu = useCallback(async () => {
+    const [c, i] = await Promise.all([api.get('/categories'), api.get('/menu-items')]);
+    setCategories(c.data.data || []);
+    setItems(i.data.data || []);
+  }, []);
+
+  const loadStaff = useCallback(async () => {
+    const res = await api.get('/staff');
+    setStaff((res.data.data || []).filter((s) => s.role !== 'owner'));
+  }, []);
+
+  useEffect(() => {
+    loadMenu().catch(() => toast.error('Could not load your menu.'));
+    loadStaff().catch(() => toast.error('Could not load your staff.'));
+  }, [loadMenu, loadStaff, toast]);
+
+  function next() {
+    if (step === 1 && (!form.name.trim() || !form.ownerName.trim())) {
+      toast.error('Restaurant name and owner name are required.');
+      return;
+    }
+    if (step === 3 && items.length === 0) {
+      toast.error('Add at least one dish to continue.');
+      return;
+    }
+    setStep(step + 1);
+  }
 
   async function handleLogoUpload(e) {
     const file = e.target.files?.[0];
@@ -75,18 +117,52 @@ function OnboardingPage() {
 
   async function handleFinish(e) {
     e.preventDefault();
+    if (step < LAST) {
+      next();
+      return;
+    }
     setSaving(true);
     try {
       const res = await api.post('/restaurant/onboarding', form);
+      // Show the finish screen before the profile refresh marks onboarding complete.
+      setDone(true);
       setRestaurant(res.data.data.restaurant);
       await refreshProfile();
-      toast.success('Welcome aboard! Your workspace is ready.');
-      navigate('/app/dashboard');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not complete onboarding.');
     } finally {
       setSaving(false);
     }
+  }
+
+  const paid = subscription?.status === 'active';
+
+  if (done || step === 0) {
+    return (
+      <div className="sd-light min-h-screen flex items-center justify-center px-4">
+        <div className="sd-card p-8 max-w-md text-center space-y-4">
+          <PartyPopper className="w-14 h-14 mx-auto text-orange-500" />
+          <h1 className="text-2xl font-extrabold text-slate-900">
+            {done
+              ? 'Your dashboard is ready!'
+              : paid
+              ? `Payment successful. Your ${subscription.planName} plan has started!`
+              : `Your ${subscription?.planName || ''} free trial has started!`}
+          </h1>
+          <p className="text-sm text-slate-500">
+            {done ? 'Menu, tables and staff are set up.' : 'A few quick steps to set up your menu, offers, tables and staff.'}
+          </p>
+          <button type="button" className="sd-btn-primary w-full !py-3" onClick={() => (done ? navigate('/app/dashboard') : setStep(1))}>
+            {done ? 'Open Dashboard' : 'Start setup'} <ArrowRight className="w-4 h-4" />
+          </button>
+          {!done && !paid && (
+            <Link to="/app/subscription" className="block text-xs font-bold text-blue-600 underline">
+              Pay for the plan now
+            </Link>
+          )}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -96,32 +172,13 @@ function OnboardingPage() {
           <SwiftDeskLogo size="md" showTagline theme="light" />
         </div>
 
-        {/* Step Indicator */}
-        <div className="grid grid-cols-3 gap-2 mb-6">
-          {[
-            { num: 1, label: 'Business Info', icon: Building2 },
-            { num: 2, label: 'Tax & Billing', icon: Receipt },
-            { num: 3, label: 'Hours & Tables', icon: Clock },
-          ].map((s) => {
-            const Icon = s.icon;
-            const active = step === s.num;
-            const done = step > s.num;
-            return (
-              <div
-                key={s.num}
-                className={`rounded-xl px-3 py-2.5 border flex items-center gap-2 text-xs font-semibold transition ${
-                  active
-                    ? 'bg-brand-blue/20 border-brand-electric text-white'
-                    : done
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                    : 'bg-navy-900 border-subtle text-slate-500'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{s.label}</span>
-              </div>
-            );
-          })}
+        <div className="mb-5">
+          <p className="text-xs font-extrabold text-slate-500 mb-2">
+            Step {step} of {LAST}: {STEPS[step - 1]}
+          </p>
+          <div className="h-2 rounded-full bg-orange-100">
+            <div className="h-2 rounded-full bg-orange-500 transition-all" style={{ width: `${(step / LAST) * 100}%` }} />
+          </div>
         </div>
 
         <form onSubmit={handleFinish} className="sd-card p-6 sm:p-8 space-y-5">
@@ -175,6 +232,51 @@ function OnboardingPage() {
           )}
 
           {step === 2 && (
+            <>
+              <h1 className="text-2xl font-extrabold text-slate-900">How should your QR menu look?</h1>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  ['auto', 'Auto'],
+                  ['classic', 'Classic'],
+                  ['luxury', 'Luxury (fine dine)'],
+                  ['funky', 'Funky (café)'],
+                ].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setForm({ ...form, menuTheme: { ...form.menuTheme, style: value } })}
+                    className={`py-4 rounded-2xl border-2 text-sm font-extrabold ${form.menuTheme.style === value ? 'border-orange-500 bg-orange-50 text-orange-700' : 'border-slate-200 text-slate-600'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <label className="sd-label">Menu colour</label>
+              <div className="flex items-center gap-3">
+                <input type="color" className="w-14 h-10" value={form.menuTheme.accentColor || '#f97316'} onChange={(e) => setForm({ ...form, menuTheme: { ...form.menuTheme, accentColor: e.target.value } })} />
+                <button type="button" className="text-xs font-bold text-blue-600 underline" onClick={() => setForm({ ...form, menuTheme: { ...form.menuTheme, accentColor: '' } })}>
+                  Use theme colour
+                </button>
+              </div>
+              <input className="sd-input" maxLength={80} placeholder="Welcome line (optional)" value={form.menuTheme.welcomeText} onChange={(e) => setForm({ ...form, menuTheme: { ...form.menuTheme, welcomeText: e.target.value } })} />
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              <h1 className="text-2xl font-extrabold text-slate-900">Add your menu</h1>
+              <QuickMenu categories={categories} items={items} reload={loadMenu} />
+            </>
+          )}
+
+          {step === 4 && (
+            <>
+              <h1 className="text-2xl font-extrabold text-slate-900">Any offers? (optional)</h1>
+              <OffersEditor offers={form.offers} onChange={(offers) => setForm({ ...form, offers })} />
+            </>
+          )}
+
+          {step === 5 && (
             <>
               <div>
                 <h1 className="text-2xl font-extrabold text-white">Currency, tax & billing</h1>
@@ -245,7 +347,7 @@ function OnboardingPage() {
             </>
           )}
 
-          {step === 3 && (
+          {step === 6 && (
             <>
               <div>
                 <h1 className="text-2xl font-extrabold text-white">Opening hours & tables</h1>
@@ -286,6 +388,13 @@ function OnboardingPage() {
             </>
           )}
 
+          {step === 7 && (
+            <>
+              <h1 className="text-2xl font-extrabold text-slate-900">Add your staff (optional)</h1>
+              <QuickStaff staff={staff} reload={loadStaff} />
+            </>
+          )}
+
           <div className="flex items-center justify-between pt-4 border-t border-subtle">
             {step > 1 ? (
               <button type="button" onClick={() => setStep(step - 1)} className="sd-btn-secondary">
@@ -295,14 +404,14 @@ function OnboardingPage() {
               <span />
             )}
 
-            {step < 3 ? (
-              <button type="button" onClick={() => setStep(step + 1)} className="sd-btn-primary">
+            {step < LAST ? (
+              <button key="next" type="button" onClick={next} className="sd-btn-primary">
                 Continue <ArrowRight className="w-4 h-4" />
               </button>
             ) : (
-              <button type="submit" disabled={saving} className="sd-btn-primary">
+              <button key="finish" type="submit" disabled={saving} className="sd-btn-primary">
                 <CheckCircle2 className="w-4 h-4" />
-                {saving ? 'Launching Workspace...' : 'Launch My Dashboard'}
+                {saving ? 'Saving...' : 'Finish setup'}
               </button>
             )}
           </div>

@@ -3,6 +3,7 @@ import { Save, Upload } from 'lucide-react';
 import api, { resolveAssetUrl } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import OffersEditor from '../../components/setup/OffersEditor';
 
 function SettingsPage() {
   const { restaurant, setRestaurant } = useAuth();
@@ -23,6 +24,7 @@ function SettingsPage() {
     taxLabel: restaurant?.taxLabel || 'GST',
     taxRate: restaurant?.taxRate ?? 5,
     taxInclusive: Boolean(restaurant?.taxInclusive),
+    offers: (restaurant?.offers || []).map((o) => ({ title: o.title, detail: o.detail || '' })),
     menuTheme: {
       style: restaurant?.menuTheme?.style || 'auto',
       welcomeText: restaurant?.menuTheme?.welcomeText || '',
@@ -252,6 +254,11 @@ function SettingsPage() {
               Preview menu (save first)
             </a>
           )}
+        </div>
+
+        <div className="pt-4 border-t border-subtle">
+          <label className="sd-label">Offers on QR menu</label>
+          <OffersEditor offers={form.offers} onChange={(offers) => setForm({ ...form, offers })} />
         </div>
 
         <div className="flex justify-end pt-4 border-t border-subtle">

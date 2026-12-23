@@ -361,6 +361,12 @@ function QrMenuPage() {
             Online ordering is paused. Please order with the staff.
           </div>
         )}
+        {(restaurant.offers || []).map((o) => (
+          <div key={o.title} className="rounded-3xl bg-white border-2 border-dashed border-orange-300 p-3.5">
+            <p className="text-sm font-extrabold text-slate-900">🎁 {o.title}</p>
+            {o.detail && <p className="text-xs text-slate-500 mt-0.5">{o.detail}</p>}
+          </div>
+        ))}
         {lastOrder && Date.now() - lastOrder.at < 4 * 60 * 60 * 1000 && (
           <button type="button" onClick={() => navigate(`/track/${lastOrder.token}`)} className="w-full p-3 rounded-2xl bg-blue-50 border border-blue-200 text-sm font-extrabold text-blue-700">
             Track your last order →
