@@ -35,12 +35,26 @@ function verifyHmacSignature(payload, providedSignature, secret) {
 
 function mapRazorpayError(err) {
   const status = Number(err?.statusCode || err?.error?.statusCode || 0);
-  const message =
+  const code = err?.error?.code || '';
+  const description =
     err?.error?.description || err?.description || err?.message || 'Razorpay order creation failed.';
-  if (status === 401 || /auth/i.test(message)) {
+  console.error('Razorpay order error:', {
+    statusCode: status,
+    code,
+    description,
+    reason: err?.error?.reason || '',
+    source: err?.error?.source || '',
+  });
+  if (status === 401 || /authentication failed/i.test(description)) {
     return { statusCode: 401, message: 'Razorpay authentication failed. Please check your API keys.' };
   }
-  return { statusCode: 500, message };
+  if (status === 403 || /access denied/i.test(description)) {
+    return {
+      statusCode: 403,
+      message: `Razorpay returned Access Denied (HTTP ${status || 403}). This usually means IP whitelisting or WAF/region restriction on Render's outbound IP, or an API key permission restriction in Razorpay Dashboard.`,
+    };
+  }
+  return { statusCode: 500, message: description };
 }
 
 async function listPublicPlans(req, res, next) {

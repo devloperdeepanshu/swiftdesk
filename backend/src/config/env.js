@@ -44,9 +44,9 @@ const env = {
     process.env.CLIENT_URL || (process.env.NODE_ENV === 'production' ? DEFAULT_LIVE_FRONTEND : 'http://localhost:3000')
   ),
   corsOrigins: mergedCorsOrigins,
-  razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
-  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
-  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+  razorpayKeyId: (process.env.RAZORPAY_KEY_ID || '').trim(),
+  razorpayKeySecret: (process.env.RAZORPAY_KEY_SECRET || '').trim(),
+  razorpayWebhookSecret: (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim(),
   cloudinaryCloudName: (process.env.CLOUDINARY_CLOUD_NAME || '').trim(),
   cloudinaryApiKey: (process.env.CLOUDINARY_API_KEY || '').trim(),
   cloudinaryApiSecret: (process.env.CLOUDINARY_API_SECRET || '').trim(),
