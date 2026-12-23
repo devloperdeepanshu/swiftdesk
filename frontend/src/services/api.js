@@ -42,11 +42,21 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && !window.location.pathname.startsWith('/super-admin')) {
+    const status = error.response?.status;
+    const code = error.response?.data?.code || '';
+    const thirdPartyErrorCodes = ['RAZORPAY_AUTH_FAILED', 'RAZORPAY_ORDER_FAILED', 'CLOUDINARY_UPLOAD_ERROR', 'CLOUDINARY_NOT_CONFIGURED'];
+    const isAuthSessionError =
+      status === 401 &&
+      !thirdPartyErrorCodes.includes(code) &&
+      !(error.config?.url || '').includes('/subscriptions/checkout') &&
+      !(error.config?.url || '').includes('/uploads/');
+
+    if (isAuthSessionError && !window.location.pathname.startsWith('/super-admin')) {
       const publicPaths = ['/', '/login', '/register', '/forgot-password', '/reset-password'];
       const isQr = window.location.pathname.startsWith('/m/') || window.location.pathname.startsWith('/track/');
       if (!publicPaths.includes(window.location.pathname) && !isQr) {
         localStorage.removeItem('swiftdesk_token');
+        localStorage.removeItem('swiftdesk_session_cache');
       }
     }
     return Promise.reject(error);

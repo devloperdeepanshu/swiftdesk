@@ -66,7 +66,9 @@ function uploadBufferToCloudinary(buffer, { restaurantId, category = 'menu' }) {
       (error, result) => {
         if (error) {
           const wrapped = new Error(error.message || 'Cloudinary upload failed.');
-          wrapped.statusCode = error.http_code >= 400 && error.http_code < 600 ? error.http_code : 502;
+          // Never return 401 for 3rd-party upstream auth failures so clients don't log users out
+          const upstreamCode = Number(error.http_code || 0);
+          wrapped.statusCode = upstreamCode === 401 ? 502 : upstreamCode >= 400 && upstreamCode < 600 ? upstreamCode : 502;
           wrapped.code = 'CLOUDINARY_UPLOAD_ERROR';
           return reject(wrapped);
         }

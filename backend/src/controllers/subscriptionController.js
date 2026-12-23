@@ -46,7 +46,10 @@ function mapRazorpayError(err) {
     source: err?.error?.source || '',
   });
   if (status === 401 || /authentication failed/i.test(description)) {
-    return { statusCode: 401, message: 'Razorpay authentication failed. Please check your API keys.' };
+    return {
+      statusCode: 502,
+      message: 'Razorpay authentication failed. Please check your Razorpay API keys.',
+    };
   }
   if (status === 403 || /access denied/i.test(description)) {
     return {
@@ -145,7 +148,7 @@ async function createCheckoutOrder(req, res, next) {
       const mapped = mapRazorpayError(rzpErr);
       return res.status(mapped.statusCode).json({
         success: false,
-        code: mapped.statusCode === 401 ? 'RAZORPAY_AUTH_FAILED' : 'RAZORPAY_ORDER_FAILED',
+        code: mapped.statusCode === 502 ? 'RAZORPAY_AUTH_FAILED' : 'RAZORPAY_ORDER_FAILED',
         message: mapped.message,
       });
     }

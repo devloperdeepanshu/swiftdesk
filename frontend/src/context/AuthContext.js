@@ -2,34 +2,92 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import api from '../services/api';
 
 const AuthContext = createContext(null);
+const TOKEN_KEY = 'swiftdesk_token';
+const CACHE_KEY = 'swiftdesk_session_cache';
+
+function readCachedSession() {
+  try {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) return null;
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (err) {
+    return null;
+  }
+}
+
+function writeCachedSession(data) {
+  try {
+    localStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({
+        user: data.user || null,
+        restaurant: data.restaurant || null,
+        subscription: data.subscription || null,
+      })
+    );
+  } catch (err) {
+    // ignore storage quota errors
+  }
+}
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem('swiftdesk_token') || '');
-  const [user, setUser] = useState(null);
-  const [restaurant, setRestaurant] = useState(null);
-  const [subscription, setSubscription] = useState(null);
-  const [loading, setLoading] = useState(Boolean(localStorage.getItem('swiftdesk_token')));
+  const initialCache = readCachedSession();
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || '');
+  const [user, setUser] = useState(initialCache?.user || null);
+  const [restaurant, setRestaurant] = useState(initialCache?.restaurant || null);
+  const [subscription, setSubscription] = useState(initialCache?.subscription || null);
+  const [loading, setLoading] = useState(() => {
+    const saved = localStorage.getItem(TOKEN_KEY);
+    if (!saved) return false;
+    return !initialCache?.user || !initialCache?.restaurant;
+  });
 
   const applySession = useCallback((data) => {
     if (data.token) {
-      localStorage.setItem('swiftdesk_token', data.token);
+      localStorage.setItem(TOKEN_KEY, data.token);
       setToken(data.token);
     }
     if (data.user !== undefined) setUser(data.user);
     if (data.restaurant !== undefined) setRestaurant(data.restaurant);
     if (data.subscription !== undefined) setSubscription(data.subscription);
+    writeCachedSession({
+      user: data.user,
+      restaurant: data.restaurant,
+      subscription: data.subscription,
+    });
   }, []);
 
   const clearSession = useCallback(() => {
-    localStorage.removeItem('swiftdesk_token');
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(CACHE_KEY);
     setToken('');
     setUser(null);
     setRestaurant(null);
     setSubscription(null);
   }, []);
 
+  const updateRestaurant = useCallback((nextRest) => {
+    setRestaurant((prev) => {
+      const resolved = typeof nextRest === 'function' ? nextRest(prev) : nextRest;
+      const cache = readCachedSession() || {};
+      writeCachedSession({ ...cache, restaurant: resolved });
+      return resolved;
+    });
+  }, []);
+
+  const updateSubscription = useCallback((nextSub) => {
+    setSubscription((prev) => {
+      const resolved = typeof nextSub === 'function' ? nextSub(prev) : nextSub;
+      const cache = readCachedSession() || {};
+      writeCachedSession({ ...cache, subscription: resolved });
+      return resolved;
+    });
+  }, []);
+
   const refreshProfile = useCallback(async () => {
-    const saved = localStorage.getItem('swiftdesk_token');
+    const saved = localStorage.getItem(TOKEN_KEY);
     if (!saved) {
       setLoading(false);
       return null;
@@ -40,12 +98,18 @@ export function AuthProvider({ children }) {
         setUser(res.data.data.user);
         setRestaurant(res.data.data.restaurant);
         setSubscription(res.data.data.subscription);
+        writeCachedSession(res.data.data);
         return res.data.data;
       }
-      clearSession();
       return null;
     } catch (err) {
-      clearSession();
+      const status = err.response?.status;
+      const code = err.response?.data?.code;
+      // Only log out on explicit invalid/expired session or suspended workspace.
+      // Never kick the user out on network blips, timeouts, or Render cold starts (5xx)!
+      if (status === 401 || (status === 403 && code === 'RESTAURANT_SUSPENDED')) {
+        clearSession();
+      }
       return null;
     } finally {
       setLoading(false);
@@ -76,7 +140,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
-      if (localStorage.getItem('swiftdesk_token')) {
+      if (localStorage.getItem(TOKEN_KEY)) {
         await api.post('/auth/logout');
       }
     } catch (err) {
@@ -108,8 +172,8 @@ export function AuthProvider({ children }) {
         register,
         logout,
         refreshProfile,
-        setRestaurant,
-        setSubscription,
+        setRestaurant: updateRestaurant,
+        setSubscription: updateSubscription,
         hasPermission,
       }}
     >
