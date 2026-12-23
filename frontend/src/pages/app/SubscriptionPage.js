@@ -65,13 +65,13 @@ function SubscriptionPage() {
       const order = res.data.data;
 
       const rzp = new window.Razorpay({
-        key: order.keyId,
+        key: order.keyId || process.env.REACT_APP_RAZORPAY_KEY_ID,
         amount: order.amount,
         currency: order.currency,
         name: 'SwiftDesk',
         description: `${order.planName} Plan (${order.billingCycle})`,
         image: `${window.location.origin}/brand/swiftdesk-app-icon.png`,
-        order_id: order.orderId,
+        order_id: order.orderId || order.order_id,
         prefill: {
           name: user?.name || restaurant?.ownerName || '',
           email: user?.email || restaurant?.email || '',

@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const https = require('https');
+const Razorpay = require('razorpay');
 const SubscriptionPlan = require('../models/SubscriptionPlan');
 const Subscription = require('../models/Subscription');
 const SubscriptionPayment = require('../models/SubscriptionPayment');
@@ -16,6 +16,14 @@ function isRazorpayTestMode() {
   return isRazorpayConfigured() && env.razorpayKeyId.startsWith('rzp_test_');
 }
 
+function getRazorpayClient() {
+  if (!isRazorpayConfigured()) return null;
+  return new Razorpay({
+    key_id: env.razorpayKeyId,
+    key_secret: env.razorpayKeySecret,
+  });
+}
+
 function verifyHmacSignature(payload, providedSignature, secret) {
   if (!providedSignature || !secret) return false;
   const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex');
@@ -25,46 +33,14 @@ function verifyHmacSignature(payload, providedSignature, secret) {
   return crypto.timingSafeEqual(a, b);
 }
 
-function callRazorpayCreateOrder({ amountPaise, currency, receipt, notes }) {
-  return new Promise((resolve, reject) => {
-    const body = JSON.stringify({
-      amount: amountPaise,
-      currency,
-      receipt,
-      notes,
-    });
-    const auth = Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString('base64');
-    const req = https.request(
-      {
-        hostname: 'api.razorpay.com',
-        path: '/v1/orders',
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${auth}`,
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(body),
-        },
-      },
-      (res) => {
-        let data = '';
-        res.on('data', (chunk) => {
-          data += chunk;
-        });
-        res.on('end', () => {
-          try {
-            const parsed = JSON.parse(data);
-            if (res.statusCode >= 200 && res.statusCode < 300) resolve(parsed);
-            else reject(new Error(parsed?.error?.description || 'Razorpay order creation failed.'));
-          } catch (err) {
-            reject(err);
-          }
-        });
-      }
-    );
-    req.on('error', reject);
-    req.write(body);
-    req.end();
-  });
+function mapRazorpayError(err) {
+  const status = Number(err?.statusCode || err?.error?.statusCode || 0);
+  const message =
+    err?.error?.description || err?.description || err?.message || 'Razorpay order creation failed.';
+  if (status === 401 || /auth/i.test(message)) {
+    return { statusCode: 401, message: 'Razorpay authentication failed. Please check your API keys.' };
+  }
+  return { statusCode: 500, message };
 }
 
 async function listPublicPlans(req, res, next) {
@@ -127,19 +103,38 @@ async function createCheckoutOrder(req, res, next) {
     }
 
     const amount = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+    const amountPaise = Math.round(Number(amount) * 100);
+    if (!Number.isFinite(amountPaise) || amountPaise < 100) {
+      return res.status(400).json({
+        success: false,
+        message: 'Minimum payment amount must be at least 100 paise (₹1).',
+      });
+    }
+
     const subscription = await Subscription.findOne({ restaurantId: req.restaurantId });
     const receipt = `sd_${String(req.restaurantId).slice(-6)}_${Date.now()}`;
 
-    const rzpOrder = await callRazorpayCreateOrder({
-      amountPaise: Math.round(amount * 100),
-      currency: plan.currency || 'INR',
-      receipt,
-      notes: {
-        restaurantId: String(req.restaurantId),
-        planCode: plan.code,
-        billingCycle,
-      },
-    });
+    const razorpay = getRazorpayClient();
+    let rzpOrder;
+    try {
+      rzpOrder = await razorpay.orders.create({
+        amount: amountPaise,
+        currency: plan.currency || 'INR',
+        receipt,
+        notes: {
+          restaurantId: String(req.restaurantId),
+          planCode: plan.code,
+          billingCycle,
+        },
+      });
+    } catch (rzpErr) {
+      const mapped = mapRazorpayError(rzpErr);
+      return res.status(mapped.statusCode).json({
+        success: false,
+        code: mapped.statusCode === 401 ? 'RAZORPAY_AUTH_FAILED' : 'RAZORPAY_ORDER_FAILED',
+        message: mapped.message,
+      });
+    }
 
     const record = await SubscriptionPayment.create({
       restaurantId: req.restaurantId,
@@ -159,6 +154,7 @@ async function createCheckoutOrder(req, res, next) {
       data: {
         keyId: env.razorpayKeyId,
         orderId: rzpOrder.id,
+        order_id: rzpOrder.id,
         amount: rzpOrder.amount,
         currency: rzpOrder.currency,
         planName: plan.name,
