@@ -307,7 +307,7 @@ function LandingPage() {
                   )}
                   <h3 className="text-xl font-bold text-slate-900">{plan.name}</h3>
                   <p className="text-xs text-slate-500 mt-1">{plan.description}</p>
-                  <div className="mt-5 mb-5">
+                  <div className="mt-5 mb-4">
                     <span className="text-3xl font-bold text-slate-900">₹{Number(price).toLocaleString('en-IN')}</span>
                     <span className="text-xs text-slate-500"> / {billingCycle === 'yearly' ? 'year' : 'month'}</span>
                     {plan.trialDays > 0 && (
@@ -315,6 +315,31 @@ function LandingPage() {
                         Includes {plan.trialDays}-day free trial
                       </p>
                     )}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 mb-3 text-center">
+                    <div className="rounded-lg bg-slate-50 border border-slate-100 py-1.5">
+                      <p className="text-xs font-bold text-slate-900 tabular-nums">{plan.limits?.maxStaff || '-'}</p>
+                      <p className="text-[10px] text-slate-500">Staff</p>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 border border-slate-100 py-1.5">
+                      <p className="text-xs font-bold text-slate-900 tabular-nums">{plan.limits?.maxTables || '-'}</p>
+                      <p className="text-[10px] text-slate-500">Tables</p>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 border border-slate-100 py-1.5">
+                      <p className="text-xs font-bold text-slate-900 tabular-nums">{plan.limits?.maxMenuItems || '-'}</p>
+                      <p className="text-[10px] text-slate-500">Dishes</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 mb-4">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${plan.modules?.kds ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                      {plan.modules?.kds ? '✓ Kitchen Screen' : 'No KDS'}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${plan.modules?.exports ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                      {plan.modules?.exports ? '✓ Excel/CSV' : 'No Exports'}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${plan.modules?.mobileApp ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                      {plan.modules?.mobileApp ? '✓ Branded App' : 'No App'}
+                    </span>
                   </div>
                   <ul className="space-y-2.5 flex-1 mb-6">
                     {(plan.features || []).map((f) => (

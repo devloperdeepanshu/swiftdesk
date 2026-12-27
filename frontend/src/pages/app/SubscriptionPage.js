@@ -344,10 +344,35 @@ function SubscriptionPage() {
                   )}
                 </div>
                 <p className="text-xs text-slate-500 mt-1">{p.description}</p>
-                <p className="text-3xl font-semibold text-slate-900 mt-4 mb-4">
+                <p className="text-3xl font-semibold text-slate-900 mt-4 mb-3">
                   ₹{Number(price).toLocaleString('en-IN')}
                   <span className="text-xs font-semibold text-slate-500"> / {cycle === 'yearly' ? 'year' : 'month'}</span>
                 </p>
+                <div className="grid grid-cols-3 gap-1.5 mb-3 text-center">
+                  <div className="rounded-lg bg-slate-50 border border-slate-100 py-1.5">
+                    <p className="text-xs font-bold text-slate-900 tabular-nums">{p.limits?.maxStaff || '-'}</p>
+                    <p className="text-[10px] text-slate-500">Staff</p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 border border-slate-100 py-1.5">
+                    <p className="text-xs font-bold text-slate-900 tabular-nums">{p.limits?.maxTables || '-'}</p>
+                    <p className="text-[10px] text-slate-500">Tables</p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 border border-slate-100 py-1.5">
+                    <p className="text-xs font-bold text-slate-900 tabular-nums">{p.limits?.maxMenuItems || '-'}</p>
+                    <p className="text-[10px] text-slate-500">Dishes</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5 mb-4">
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${p.modules?.kds ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                    {p.modules?.kds ? '✓ Kitchen Screen' : 'No KDS'}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${p.modules?.exports ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                    {p.modules?.exports ? '✓ Excel/CSV' : 'No Exports'}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${p.modules?.mobileApp ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                    {p.modules?.mobileApp ? '✓ Branded App' : 'No App'}
+                  </span>
+                </div>
                 <ul className="space-y-2 flex-1 mb-5">
                   {(p.features || []).map((f) => (
                     <li key={f} className="text-xs text-slate-700 font-medium flex items-start gap-2">

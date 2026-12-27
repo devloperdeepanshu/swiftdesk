@@ -9,7 +9,9 @@ import {
   Receipt,
   Users,
   Calendar,
+  Lock,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -19,7 +21,8 @@ import EmptyState from '../../components/common/EmptyState';
 import { formatDateTime, formatMoney, getOrderTypeLabel } from '../../utils/format';
 
 function ReportsPage() {
-  const { restaurant } = useAuth();
+  const { restaurant, subscription } = useAuth();
+  const canExport = subscription?.modulesSnapshot?.exports !== false;
   const toast = useToast();
   const sym = restaurant?.currencySymbol || '₹';
 
@@ -101,22 +104,33 @@ function ReportsPage() {
           <p className="text-sm text-slate-500">Pick any day, any range, or any staff member to view clear live reports.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={Boolean(exporting)}
-            onClick={() => handleExport('csv')}
-            className="sd-btn-secondary !text-xs"
-          >
-            <Download className="w-4 h-4" /> {exporting === 'csv' ? 'Exporting...' : 'Download CSV'}
-          </button>
-          <button
-            type="button"
-            disabled={Boolean(exporting)}
-            onClick={() => handleExport('xlsx')}
-            className="sd-btn-primary !text-xs"
-          >
-            <FileSpreadsheet className="w-4 h-4" /> {exporting === 'xlsx' ? 'Exporting...' : 'Download Excel'}
-          </button>
+          {canExport ? (
+            <>
+              <button
+                type="button"
+                disabled={Boolean(exporting)}
+                onClick={() => handleExport('csv')}
+                className="sd-btn-secondary !text-xs"
+              >
+                <Download className="w-4 h-4" /> {exporting === 'csv' ? 'Exporting...' : 'Download CSV'}
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(exporting)}
+                onClick={() => handleExport('xlsx')}
+                className="sd-btn-primary !text-xs"
+              >
+                <FileSpreadsheet className="w-4 h-4" /> {exporting === 'xlsx' ? 'Exporting...' : 'Download Excel'}
+              </button>
+            </>
+          ) : (
+            <Link
+              to="/app/subscription"
+              className="sd-btn-secondary !text-xs !border-amber-200 !bg-amber-50 !text-amber-800 hover:!bg-amber-100"
+            >
+              <Lock className="w-3.5 h-3.5" /> CSV & Excel Export (Growth+)
+            </Link>
+          )}
         </div>
       </div>
 

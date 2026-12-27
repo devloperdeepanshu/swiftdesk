@@ -49,6 +49,7 @@ function PosPage() {
   const [billDiscountValue, setBillDiscountValue] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('upi');
   const [markPaid, setMarkPaid] = useState(true);
+  const [sendToKitchen, setSendToKitchen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [expandedCartKey, setExpandedCartKey] = useState(null);
@@ -260,7 +261,7 @@ function PosPage() {
         billDiscountValue: Number(billDiscountValue || 0),
         paymentMethod: markPaid ? paymentMethod : 'pending',
         markPaid,
-        completeImmediately: markPaid && orderType === 'takeaway',
+        completeImmediately: markPaid && !sendToKitchen,
         items: cart.map((c) => ({
           menuItemId: c.menuItemId,
           variantName: c.variantName,
@@ -272,7 +273,13 @@ function PosPage() {
       });
 
       const created = res.data.data;
-      toast.success(markPaid ? `Bill ${created.billNumber || created.orderNumber} done!` : `Order sent to kitchen!`);
+      toast.success(
+        markPaid
+          ? sendToKitchen
+            ? `Bill ${created.billNumber || created.orderNumber} paid & sent to kitchen!`
+            : `Bill ${created.billNumber || created.orderNumber} completed!`
+          : 'Order sent to kitchen!'
+      );
       setReceiptOrder(created);
       setCart([]);
       setCustomerName('');
@@ -281,6 +288,7 @@ function PosPage() {
       setOrderNotes('');
       setBillDiscountType('none');
       setBillDiscountValue('');
+      setSendToKitchen(false);
       setExpandedCartKey(null);
       setMobileCartOpen(false);
     } catch (err) {
@@ -583,8 +591,29 @@ function PosPage() {
         <div className="space-y-2">
           <label className="flex items-center justify-between text-xs font-semibold text-slate-700 cursor-pointer px-1">
             <span>Paid now & print bill</span>
-            <input type="checkbox" className="w-4 h-4 accent-blue-600" checked={markPaid} onChange={(e) => setMarkPaid(e.target.checked)} />
+            <input
+              type="checkbox"
+              className="w-4 h-4 accent-blue-600"
+              checked={markPaid}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setMarkPaid(checked);
+                setSendToKitchen(!checked);
+              }}
+            />
           </label>
+
+          {markPaid && (
+            <label className="flex items-center justify-between text-[11px] font-medium text-slate-600 cursor-pointer px-1">
+              <span>Also send to Kitchen Display / Live Orders</span>
+              <input
+                type="checkbox"
+                className="w-3.5 h-3.5 accent-amber-500"
+                checked={sendToKitchen}
+                onChange={(e) => setSendToKitchen(e.target.checked)}
+              />
+            </label>
+          )}
 
           {markPaid && (
             <div className="grid grid-cols-4 gap-1.5">
@@ -626,7 +655,9 @@ function PosPage() {
           {submitting
             ? 'Saving...'
             : markPaid
-            ? `Make Bill • ${formatMoney(calc.grandTotal, sym)}`
+            ? sendToKitchen
+              ? `Pay & Send • ${formatMoney(calc.grandTotal, sym)}`
+              : `Make Bill • ${formatMoney(calc.grandTotal, sym)}`
             : 'Send to Kitchen'}
         </button>
       </div>

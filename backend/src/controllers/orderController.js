@@ -143,7 +143,8 @@ async function createOrder(req, res, next) {
       ? req.body.paymentMethod
       : null;
     const markPaidNow = Boolean(req.body.markPaid && requestedPaymentMethod);
-    const initialStatus = markPaidNow && req.body.completeImmediately ? 'completed' : 'pending';
+    const completeImmediately = markPaidNow && Boolean(req.body.completeImmediately);
+    const initialStatus = completeImmediately ? 'completed' : 'pending';
 
     const order = await Order.create({
       restaurantId: req.restaurantId,
@@ -201,11 +202,13 @@ async function createOrder(req, res, next) {
 
     await createAndEmitNotification({
       restaurantId: req.restaurantId,
-      title: `New Order ${order.orderNumber}`,
-      message: `${order.orderType.replace('_', ' ').toUpperCase()}${order.tableNumber ? ` • Table ${order.tableNumber}` : ''} — ${req.restaurant.currencySymbol}${order.grandTotal}`,
+      title: completeImmediately
+        ? `Bill Completed ${order.billNumber || order.orderNumber}`
+        : `New Order ${order.orderNumber}`,
+      message: `${order.orderType.replace('_', ' ').toUpperCase()}${order.tableNumber ? ` • Table ${order.tableNumber}` : ''} — ${req.restaurant.currencySymbol}${order.grandTotal}${completeImmediately ? ` (${requestedPaymentMethod.toUpperCase()})` : ''}`,
       type: markPaidNow ? 'payment' : 'order_new',
       link: '/app/orders',
-      metadata: { orderId: order._id, orderNumber: order.orderNumber },
+      metadata: { orderId: order._id, orderNumber: order.orderNumber, completedAtCounter: completeImmediately },
     });
 
     await logAudit({
@@ -213,16 +216,25 @@ async function createOrder(req, res, next) {
       actorType: 'user',
       actorId: req.user._id,
       actorName: req.user.name,
-      action: 'ORDER_CREATED',
+      action: completeImmediately ? 'COUNTER_BILL_COMPLETED' : 'ORDER_CREATED',
       entity: 'Order',
       entityId: order._id,
-      details: { orderNumber: order.orderNumber, grandTotal: order.grandTotal, paid: markPaidNow },
+      details: {
+        orderNumber: order.orderNumber,
+        grandTotal: order.grandTotal,
+        paid: markPaidNow,
+        sentToKitchen: !completeImmediately,
+      },
       ipAddress: req.ip,
     });
 
     return res.status(201).json({
       success: true,
-      message: markPaidNow ? 'Bill generated and payment recorded.' : 'Order placed successfully.',
+      message: completeImmediately
+        ? 'Bill completed and payment recorded.'
+        : markPaidNow
+        ? 'Payment recorded and order sent to kitchen.'
+        : 'Order sent to kitchen successfully.',
       data: order,
     });
   } catch (err) {

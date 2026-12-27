@@ -84,7 +84,9 @@ function Sidebar({ open, onClose }) {
                     <Icon className="w-[18px] h-[18px] shrink-0" />
                     <span className="truncate flex-1">{label}</span>
                     {module && subscription?.modulesSnapshot?.[module] === false && (
-                      <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">Pro</span>
+                      <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                        {module === 'mobileApp' ? 'Growth' : 'Upgrade'}
+                      </span>
                     )}
                   </NavLink>
                 ))}
