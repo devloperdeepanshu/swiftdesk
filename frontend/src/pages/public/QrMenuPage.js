@@ -11,6 +11,7 @@ import { pickCombo } from '../../utils/comboPicker';
 import { sizeOptions, lowestPrice } from '../../utils/sizes';
 import TableWelcome from '../../components/qr/TableWelcome';
 import '../../components/qr/qr.css';
+import { getCurrentLocation } from '../../utils/location';
 
 const ACTIVE_STATUSES = ['pending', 'accepted', 'preparing', 'ready'];
 
@@ -196,10 +197,11 @@ function QrMenuPage() {
 
   async function callStaff(type) {
     try {
-      const res = await api.post(`/public/menu/${qrToken}/assist`, { type });
+      const location = restaurant.locationRequired ? await getCurrentLocation() : undefined;
+      const res = await api.post(`/public/menu/${qrToken}/assist`, { type, location });
       toast.success(res.data.message);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Please call the staff directly.');
+      toast.error(err.response?.data?.message || err.locationMessage || 'Please call the staff directly.');
     }
   }
 
@@ -235,7 +237,9 @@ function QrMenuPage() {
     if (!orderKey.current) orderKey.current = `qr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     setPlacing(true);
     try {
+      const location = restaurant.locationRequired ? await getCurrentLocation() : undefined;
       const res = await api.post(`/public/menu/${qrToken}/order`, {
+        location,
         idempotencyKey: orderKey.current,
         customerName,
         customerPhone,
@@ -255,7 +259,7 @@ function QrMenuPage() {
       toast.success('Order sent to the kitchen!');
       navigate(`/track/${order.trackingToken}?m=${qrToken}`);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to place order.');
+      toast.error(err.response?.data?.message || err.locationMessage || 'Failed to place order.');
     } finally {
       setPlacing(false);
     }
@@ -711,6 +715,9 @@ function QrMenuPage() {
             </div>
           </div>
 
+          {restaurant.locationRequired && (
+            <p className="text-xs text-center text-slate-500">Your phone may ask for location, to confirm you are at the restaurant.</p>
+          )}
           <button
             type="submit"
             disabled={placing || !orderingEnabled}

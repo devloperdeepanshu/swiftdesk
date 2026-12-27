@@ -27,7 +27,7 @@ function StatCard({ title, value, subtitle, icon: Icon, accent = 'blue' }) {
     <div
       className={`p-5 flex items-start justify-between gap-4 transition ${
         isLight
-          ? 'bg-white rounded-3xl border border-orange-100/90 shadow-[0_6px_22px_rgba(15,23,42,0.05)] hover:shadow-[0_10px_28px_rgba(37,99,235,0.09)]'
+          ? 'bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-sm'
           : 'sd-card hover:border-brand-blue/30'
       }`}
     >
@@ -35,7 +35,7 @@ function StatCard({ title, value, subtitle, icon: Icon, accent = 'blue' }) {
         <p className={`text-xs font-bold uppercase tracking-wider ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
           {title}
         </p>
-        <p className={`text-2xl sm:text-3xl font-extrabold mt-1.5 tracking-tight truncate ${isLight ? 'text-slate-900' : 'text-white'}`}>
+        <p className={`text-2xl sm:text-3xl font-semibold mt-1.5 tracking-tight truncate ${isLight ? 'text-slate-900' : 'text-white'}`}>
           {value}
         </p>
         {subtitle && <p className={`text-xs mt-1 font-medium ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>{subtitle}</p>}

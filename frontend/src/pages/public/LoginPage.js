@@ -3,9 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
 import { useAuth } from '../../context/AuthContext';
+import { usePageMeta } from '../../utils/seo';
 import { useToast } from '../../context/ToastContext';
 
 function LoginPage() {
+  usePageMeta({ title: 'Sign in — SwiftDesk', description: 'Sign in to your SwiftDesk restaurant workspace.', path: '/login' });
   const { login } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
@@ -38,17 +40,16 @@ function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-navy-950 relative overflow-hidden">
-      <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[700px] h-[360px] bg-brand-blue/15 blur-3xl rounded-full" />
+    <div className="min-h-screen flex items-center justify-center p-4 sd-light relative overflow-hidden">
       <div className="w-full max-w-md relative z-10">
         <div className="flex justify-center mb-7">
           <Link to="/">
-            <SwiftDeskLogo size="lg" showTagline />
+            <SwiftDeskLogo size="lg" showTagline theme="light" />
           </Link>
         </div>
 
-        <div className="sd-card p-6 sm:p-8 border-brand-blue/25 shadow-card">
-          <h1 className="text-2xl font-extrabold text-white">Sign in</h1>
+        <div className="sd-card p-6 sm:p-8 ">
+          <h1 className="text-2xl font-semibold text-slate-900">Sign in</h1>
           <p className="text-sm text-slate-400 mt-1">Access your restaurant or café workspace.</p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -70,7 +71,7 @@ function LoginPage() {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="sd-label !mb-0">Password</label>
-                <Link to="/forgot-password" className="text-xs text-brand-cyan hover:underline">
+                <Link to="/forgot-password" className="text-xs text-blue-600 hover:underline">
                   Forgot password?
                 </Link>
               </div>
@@ -87,7 +88,7 @@ function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPw((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-900"
                   aria-label="Toggle password visibility"
                 >
                   {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -103,7 +104,7 @@ function LoginPage() {
 
           <p className="text-xs text-center text-slate-400 mt-6">
             New to SwiftDesk?{' '}
-            <Link to="/register" className="text-brand-cyan font-semibold hover:underline">
+            <Link to="/register" className="text-blue-600 font-semibold hover:underline">
               Create your restaurant account
             </Link>
           </p>
@@ -111,7 +112,7 @@ function LoginPage() {
 
         <p className="text-[11px] text-center text-slate-500 mt-5">
           Run Smart. Serve Better. ·{' '}
-          <Link to="/super-admin/login" className="hover:text-slate-300 transition">
+          <Link to="/super-admin/login" className="hover:text-slate-800 transition">
             Platform Admin
           </Link>
         </p>

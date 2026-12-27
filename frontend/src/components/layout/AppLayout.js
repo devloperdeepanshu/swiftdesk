@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { MotionConfig, motion } from 'framer-motion';
 import { AlertTriangle } from 'lucide-react';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
@@ -8,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 function AppLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { subscription, user } = useAuth();
+  const { pathname } = useLocation();
 
   const trialDaysLeft = (() => {
     if (!subscription || subscription.status !== 'trial' || !subscription.trialEndAt) return null;
@@ -22,6 +24,7 @@ function AppLayout({ children }) {
       (trialDaysLeft !== null && trialDaysLeft <= 0));
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="sd-light min-h-screen flex text-slate-800">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="flex-1 flex flex-col lg:pl-64 min-w-0">
@@ -32,7 +35,7 @@ function AppLayout({ children }) {
               <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
               Your free trial or subscription has ended. Upgrade to keep billing uninterrupted.
             </span>
-            <Link to="/app/subscription" className="underline font-extrabold text-rose-700 hover:text-rose-900">
+            <Link to="/app/subscription" className="underline font-semibold text-rose-700 hover:text-rose-900">
               Manage Plan
             </Link>
           </div>
@@ -47,9 +50,14 @@ function AppLayout({ children }) {
             </Link>
           </div>
         )}
-        <main className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+          <motion.div key={pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
+            {children}
+          </motion.div>
+        </main>
       </div>
     </div>
+    </MotionConfig>
   );
 }
 

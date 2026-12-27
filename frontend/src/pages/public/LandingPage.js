@@ -1,70 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import {
-  CreditCard,
-  UtensilsCrossed,
-  QrCode,
-  ChefHat,
-  Users,
-  BarChart3,
-  Grid3X3,
-  ShieldCheck,
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Send,
-  Zap,
-  Clock,
-  Smartphone,
-  Sparkles,
-} from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { ArrowRight, Check, Mail, Menu, MessageCircle, Phone, Send, X } from 'lucide-react';
+import ChaosToOrder from '../../components/marketing/ChaosToOrder';
+import OrderJourney from '../../components/marketing/OrderJourney';
+import { usePageMeta } from '../../utils/seo';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
+import { DashboardPreview, KdsDemo, OrdersPreview, PosDemo, QrPreview, TablesPreview } from '../../components/marketing/previews';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
-
-const FEATURES = [
-  {
-    icon: CreditCard,
-    title: 'Fast POS & Billing',
-    desc: 'Generate accurate bills in seconds with variants, add-ons, item & bill discounts, GST/tax calculation, and instant thermal receipt printing.',
-  },
-  {
-    icon: QrCode,
-    title: 'Table QR Ordering',
-    desc: 'Every table gets its own unique QR code. Guests browse your digital menu and send orders directly to your kitchen without creating an account.',
-  },
-  {
-    icon: ChefHat,
-    title: 'Live Kitchen Display (KDS)',
-    desc: 'Real-time order cards synced via WebSockets. Kitchen staff accept, prepare, and mark orders ready from any tablet or display screen.',
-  },
-  {
-    icon: Grid3X3,
-    title: 'Table Management',
-    desc: 'See available, occupied, and reserved tables at a glance. Assign orders, monitor active bills, and close completed tables cleanly.',
-  },
-  {
-    icon: UtensilsCrossed,
-    title: 'Menu & Category Control',
-    desc: 'Create categories, upload dish photos, configure sizes and add-ons, toggle availability, and keep POS & QR menus instantly synced.',
-  },
-  {
-    icon: Users,
-    title: 'Staff & Role Permissions',
-    desc: 'Add owners, managers, cashiers, and kitchen staff with backend-enforced permissions tailored to every restaurant role.',
-  },
-  {
-    icon: BarChart3,
-    title: 'Sales Reports & Exports',
-    desc: 'Track daily, weekly, monthly, and custom date-range sales, payment breakdowns, best sellers, taxes, and export to CSV or Excel.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Multi-Tenant Security',
-    desc: 'Every business operates inside a strictly isolated workspace with JWT authentication, password hashing, rate limiting, and audit logs.',
-  },
-];
 
 const FAQS = [
   {
@@ -89,29 +33,106 @@ const FAQS = [
   },
 ];
 
-const STEPS = [
+const NAV = [
+  ['#product', 'Product'],
+  ['#workflow', 'How It Works'],
+  ['#pricing', 'Pricing'],
+  ['#faq', 'FAQ'],
+  ['#contact', 'Contact'],
+];
+
+const EMAIL = 'shiftdeskcontact@gmail.com';
+const PHONE = '+91 8708878008';
+const CONTACTS = [
+  { icon: Mail, label: 'Email', value: EMAIL, href: `mailto:${EMAIL}` },
+  { icon: Phone, label: 'Call', value: PHONE, href: 'tel:+918708878008' },
+  { icon: MessageCircle, label: 'WhatsApp', value: PHONE, href: 'https://wa.me/918708878008' },
+];
+
+const PROBLEMS = [
+  ['Guests wait to order', 'Each table has a QR code, so guests can order from their phone.'],
+  ['Slips get lost or misread', 'Orders appear on the kitchen screen with items, notes and table number.'],
+  ['Billing is slow', 'The cashier taps dishes or opens the order, and tax and discounts are calculated.'],
+  ['No clear picture of the day', 'The dashboard shows revenue, pending orders and payments.'],
+];
+
+const SHOWCASE = [
   {
-    step: '01',
-    title: 'Create your workspace',
-    desc: 'Register your restaurant or café and complete the guided setup for business info, currency, tax, and tables.',
+    title: 'Restaurant Dashboard',
+    text: "See how today is going the moment you sign in: revenue, orders and what's still pending.",
+    points: ['Live figures from your own bills', 'Seven-day sales and payment split', 'Recent orders and transactions'],
+    Preview: DashboardPreview,
   },
   {
-    step: '02',
-    title: 'Add your menu & QR codes',
-    desc: 'Organize categories, add dishes with variants and add-ons, and download table-specific QR codes ready to print.',
+    id: 'pos',
+    title: 'Fast POS Billing',
+    text: 'Staff tap dishes to build an order, adjust quantities, pick how the guest paid and generate the bill on one screen.',
+    points: ['Select items and sizes, add extras', 'Item and bill discounts with GST', 'Record Cash, UPI, Card or Other payments', 'Print 80mm receipts or share them'],
+    Preview: PosDemo,
   },
   {
-    step: '03',
-    title: 'Take orders & bill faster',
-    desc: 'Run POS counters, sync live orders to the kitchen display, and review real sales reports every single day.',
+    title: 'Order Management',
+    text: 'Dine-in, takeaway, online and QR orders sit in one list, with payment and kitchen status side by side.',
+    points: ['Filter by status and order type', 'Search by order, bill, customer or table', 'Collect payment from the order'],
+    Preview: OrdersPreview,
+  },
+  {
+    title: 'Table Management',
+    text: 'Know which tables are free, occupied or reserved, and start or close an order from the table itself.',
+    points: ['Zones and seating capacity', 'Active bill shown on each table', 'A separate QR code per table'],
+    Preview: TablesPreview,
+  },
+  {
+    id: 'kds',
+    title: 'Kitchen Display System',
+    text: 'Orders from the counter or a table QR show up digitally in the kitchen. Cooks move each one from New to Preparing to Ready with a single tap.',
+    points: ['Large, readable tickets with notes and add-ons', 'Status updates reach the counter live', 'Runs in a browser on a tablet or screen'],
+    Preview: KdsDemo,
+  },
+  {
+    title: 'QR Ordering',
+    text: 'Guests scan the code on their table, browse your menu and order without installing an app or signing up.',
+    points: ['Orders attach to the right table', 'Menu changes show straight away', 'Guests can track their order'],
+    Preview: QrPreview,
   },
 ];
 
+const FLOW = [
+  ['Customer order', 'At the counter or by table QR'],
+  ['Restaurant dashboard', 'The order is logged and visible'],
+  ['Kitchen display', 'The ticket reaches the cooks'],
+  ['Preparation', 'Status moves to Preparing, then Ready'],
+  ['Order completion', 'Served or handed over'],
+  ['Billing', 'Payment recorded and bill printed'],
+];
+
+function Reveal({ children, className }) {
+  return (
+    <motion.div className={className} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.15 }} transition={{ duration: 0.4 }}>
+      {children}
+    </motion.div>
+  );
+}
+
+const H2 = ({ children }) => <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">{children}</h2>;
+
+const SEO = {
+  title: 'SwiftDesk — Restaurant POS, QR Ordering & Kitchen Display Software',
+  description: 'Restaurant and café management software: fast POS billing with GST, table QR ordering, kitchen display system, table management and sales reports.',
+  path: '/',
+  jsonLd: {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: FAQS.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+};
+
 function LandingPage() {
+  usePageMeta(SEO);
   const toast = useToast();
   const [plans, setPlans] = useState([]);
   const [billingCycle, setBillingCycle] = useState('monthly');
-  const [openFaq, setOpenFaq] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [supportForm, setSupportForm] = useState({
     name: '',
     email: '',
@@ -146,267 +167,110 @@ function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-navy-950 text-slate-100 overflow-x-hidden">
-      {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-subtle bg-navy-950/85 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <a href="#top" className="shrink-0">
-            <SwiftDeskLogo size="sm" />
-          </a>
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
-            <a href="#features" className="hover:text-white transition">Features</a>
-            <a href="#preview" className="hover:text-white transition">Product</a>
-            <a href="#how-it-works" className="hover:text-white transition">How It Works</a>
-            <a href="#pricing" className="hover:text-white transition">Pricing</a>
-            <a href="#faq" className="hover:text-white transition">FAQ</a>
-            <a href="#contact" className="hover:text-white transition">Contact</a>
+    <MotionConfig reducedMotion="user">
+    <div id="top" className="sd-light min-h-screen overflow-x-clip">
+      <header className="sticky top-0 z-40 bg-white/95 border-b border-slate-200">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <a href="#top"><SwiftDeskLogo size="sm" theme="light" /></a>
+          <nav className="hidden md:flex gap-7 text-sm text-slate-600">
+            {NAV.map(([href, label]) => <a key={href} href={href} className="hover:text-slate-900">{label}</a>)}
           </nav>
-          <div className="flex items-center gap-2.5">
-            <Link to="/login" className="sd-btn-ghost !text-xs sm:!text-sm">
-              Login
-            </Link>
-            <Link to="/register" className="sd-btn-primary !py-2 !px-3.5 !text-xs sm:!text-sm">
-              Start Free Trial
-              <ArrowRight className="w-4 h-4 hidden sm:inline" />
-            </Link>
+          <div className="flex items-center gap-1.5">
+            <Link to="/login" className="sd-btn-ghost">Login</Link>
+            <Link to="/register" className="sd-btn-primary !py-2 hidden sm:inline-flex">Get Started</Link>
+            <button type="button" onClick={() => setMenuOpen((v) => !v)} className="md:hidden p-2 rounded-lg hover:bg-slate-100" aria-label="Menu" aria-expanded={menuOpen}>
+              {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </div>
         </div>
+        <AnimatePresence>
+          {menuOpen && (
+            <motion.nav initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="md:hidden overflow-hidden border-t border-slate-100">
+              <div className="px-4 py-2">
+                {NAV.map(([href, label]) => <a key={href} href={href} onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm text-slate-700">{label}</a>)}
+              </div>
+            </motion.nav>
+          )}
+        </AnimatePresence>
       </header>
 
-      {/* Hero */}
-      <section id="top" className="relative pt-14 pb-20 sm:pt-20 sm:pb-24 px-4 sm:px-6">
-        <div className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[420px] bg-gradient-to-b from-brand-blue/20 via-brand-electric/10 to-transparent blur-3xl rounded-full" />
-        <div className="max-w-6xl mx-auto text-center relative z-10">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45 }}
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-blue/10 border border-brand-blue/30 text-xs font-semibold text-brand-cyan mb-6"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            Restaurant & Café Management Software
-          </motion.div>
+      <section className="px-4 sm:px-6 pt-14 sm:pt-20 pb-16 text-center">
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+          <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-slate-900">One Platform, Every Order.</h1>
+          <p className="mt-5 text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
+            Everything your restaurant needs to manage orders, billing, tables and kitchen operations — all in one simple platform.
+          </p>
+          <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3">
+            <Link to="/register" className="sd-btn-primary !px-6 !py-3">Get Started <ArrowRight className="w-4 h-4" /></Link>
+            <a href="#product" className="sd-btn-secondary !px-6 !py-3">Explore the Platform</a>
+          </div>
+        </motion.div>
+        <div className="max-w-5xl mx-auto mt-12"><DashboardPreview /></div>
+      </section>
 
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.05 }}
-            className="flex justify-center mb-6"
-          >
-            <SwiftDeskLogo size="xl" stacked />
-          </motion.div>
+      <ChaosToOrder />
+      <OrderJourney />
 
-          <motion.h1
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white max-w-4xl mx-auto leading-[1.1]"
-          >
-            One Platform.{' '}
-            <span className="bg-gradient-to-r from-brand-electric via-brand-cyan to-sky-300 bg-clip-text text-transparent">
-              Every Order.
-            </span>
-          </motion.h1>
-
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.15 }}
-            className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto mt-5 leading-relaxed"
-          >
-            Smart management for restaurants, cafés and growing food businesses. Run fast POS billing,
-            table-specific QR ordering, live kitchen displays, staff permissions and sales reports from one
-            simple workspace. <strong className="text-white">Run Smart. Serve Better.</strong>
-          </motion.p>
-
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-            className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3"
-          >
-            <Link to="/register" className="sd-btn-primary !px-7 !py-3.5 !text-base w-full sm:w-auto">
-              Start Free Trial
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link to="/login" className="sd-btn-secondary !px-7 !py-3.5 !text-base w-full sm:w-auto">
-              Sign in to Workspace
-            </Link>
-          </motion.div>
-
-          {/* Brand Essence Pills from Brand Sheet */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
-            {['Simple', 'Fast', 'Reliable', 'Modern', 'For Restaurants'].map((pill) => (
-              <span
-                key={pill}
-                className="px-3.5 py-1 rounded-full text-xs font-medium text-slate-300 bg-navy-800/80 border border-subtle"
-              >
-                {pill}
-              </span>
+      <section className="px-4 sm:px-6 py-16 sm:py-20">
+        <Reveal className="max-w-4xl mx-auto">
+          <H2>Problems we help restaurants solve</H2>
+          <ul className="mt-6 grid sm:grid-cols-2 gap-3">
+            {PROBLEMS.map(([problem, fix]) => (
+              <li key={problem} className="sd-panel p-4">
+                <p className="text-sm font-semibold text-slate-900">{problem}</p>
+                <p className="mt-1 text-sm text-slate-600 flex gap-2"><Check className="w-4 h-4 mt-0.5 shrink-0 text-blue-600" />{fix}</p>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </Reveal>
       </section>
 
-      {/* Interface Preview Mockup */}
-      <section id="preview" className="px-4 sm:px-6 pb-20">
-        <div className="max-w-6xl mx-auto">
-          <div className="sd-card p-2 sm:p-3 border-brand-blue/30 shadow-glow">
-            <div className="rounded-xl bg-navy-950 border border-subtle overflow-hidden">
-              <div className="h-10 bg-navy-900 border-b border-subtle px-4 flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500/70" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400/70" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/70" />
-                </div>
-                <span className="text-[11px] font-medium text-slate-400">
-                  SwiftDesk Workspace — Product Interface Preview
-                </span>
-                <span className="text-[10px] text-brand-cyan font-semibold uppercase tracking-wider">Live UI</span>
+      <section id="product" className="scroll-mt-16 bg-white border-y border-slate-200 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto divide-y divide-slate-100">
+          {SHOWCASE.map(({ id, title, text, points, Preview }, i) => (
+            <Reveal key={title} className="py-14 sm:py-20 grid lg:grid-cols-5 gap-8 lg:gap-12 items-center">
+              <div id={id} className={`lg:col-span-2 scroll-mt-20 ${i % 2 ? 'lg:order-2' : ''}`}>
+                <H2>{title}</H2>
+                <p className="mt-3 text-slate-600 leading-relaxed">{text}</p>
+                <ul className="mt-5 space-y-2.5">
+                  {points.map((p) => (
+                    <li key={p} className="flex gap-2.5 text-sm text-slate-700"><Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />{p}</li>
+                  ))}
+                </ul>
               </div>
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 sm:p-6">
-                <div className="lg:col-span-3 space-y-2.5">
-                  <div className="rounded-xl bg-brand-blue/15 border border-brand-blue/30 px-3 py-2 text-xs font-semibold text-white">
-                    Fast POS & Billing
-                  </div>
-                  <div className="rounded-xl bg-navy-800/60 border border-subtle px-3 py-2 text-xs text-slate-400">
-                    Active Orders Workflow
-                  </div>
-                  <div className="rounded-xl bg-navy-800/60 border border-subtle px-3 py-2 text-xs text-slate-400">
-                    Kitchen Display (KDS)
-                  </div>
-                  <div className="rounded-xl bg-navy-800/60 border border-subtle px-3 py-2 text-xs text-slate-400">
-                    Table QR Codes
-                  </div>
-                  <div className="rounded-xl bg-navy-800/60 border border-subtle px-3 py-2 text-xs text-slate-400">
-                    Sales Reports & Exports
-                  </div>
-                </div>
-                <div className="lg:col-span-9 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="rounded-xl bg-navy-850 border border-subtle p-4">
-                    <div className="flex items-center gap-2 text-brand-cyan text-xs font-semibold">
-                      <Zap className="w-4 h-4" /> Fast Checkout
-                    </div>
-                    <p className="text-sm font-bold text-white mt-2">Minimum-Click Billing</p>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Tap items, apply discounts or variants, pick Cash / UPI / Card and print receipts in seconds.
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-navy-850 border border-subtle p-4">
-                    <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold">
-                      <Clock className="w-4 h-4" /> Real-Time Sync
-                    </div>
-                    <p className="text-sm font-bold text-white mt-2">Pending → Ready Flow</p>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Orders placed at POS or scanned from Table QR appear on the kitchen screen immediately.
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-navy-850 border border-subtle p-4">
-                    <div className="flex items-center gap-2 text-sky-400 text-xs font-semibold">
-                      <Smartphone className="w-4 h-4" /> QR Ordering
-                    </div>
-                    <p className="text-sm font-bold text-white mt-2">Table-Linked Menus</p>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Each table carries a unique secure QR link so every guest order routes accurately.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Features */}
-      <section id="features" className="px-4 sm:px-6 py-20 border-t border-subtle bg-navy-900/40">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-cyan">Core Platform</p>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white mt-2">
-              Smart Restaurant Management. <span className="text-brand-electric">Made Simple.</span>
-            </h2>
-            <p className="text-slate-400 mt-3 text-sm sm:text-base">
-              Built strictly around everyday restaurant and café operations — orders, billing, tables, kitchen, staff, and reports.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {FEATURES.map((feat) => {
-              const Icon = feat.icon;
-              return (
-                <div key={feat.title} className="sd-card-hover p-5 flex flex-col">
-                  <div className="w-11 h-11 rounded-xl bg-brand-blue/15 border border-brand-blue/30 text-brand-cyan flex items-center justify-center mb-4">
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <h3 className="text-base font-bold text-white">{feat.title}</h3>
-                  <p className="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">{feat.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Use Cases */}
-      <section className="px-4 sm:px-6 py-20">
-        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-5">
-          {[
-            {
-              title: 'Cafés & Bakeries',
-              desc: 'Speed up morning queues with quick-add beverage variants, add-ons, and instant takeaway receipts.',
-            },
-            {
-              title: 'Dine-In Restaurants',
-              desc: 'Manage floor tables, table-specific QR ordering, kitchen ticket status, and smooth table settlement.',
-            },
-            {
-              title: 'Growing Food Brands',
-              desc: 'Empower managers, cashiers and kitchen staff with isolated roles, clean analytics, and exportable sales reports.',
-            },
-          ].map((uc) => (
-            <div key={uc.title} className="sd-card p-6 border-subtle">
-              <div className="h-1 w-12 rounded-full bg-gradient-to-r from-brand-blue to-brand-cyan mb-4" />
-              <h3 className="text-lg font-bold text-white">{uc.title}</h3>
-              <p className="text-sm text-slate-400 mt-2 leading-relaxed">{uc.desc}</p>
-            </div>
+              <div className="lg:col-span-3 min-w-0"><Preview /></div>
+            </Reveal>
           ))}
         </div>
       </section>
 
-      {/* How It Works */}
-      <section id="how-it-works" className="px-4 sm:px-6 py-20 border-t border-subtle bg-navy-900/40">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-cyan">How It Works</p>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white mt-2">
-              Go digital in three clear steps
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {STEPS.map((s) => (
-              <div key={s.step} className="sd-card p-6 relative">
-                <span className="text-3xl font-extrabold text-brand-blue/35">{s.step}</span>
-                <h3 className="text-lg font-bold text-white mt-2">{s.title}</h3>
-                <p className="text-sm text-slate-400 mt-2 leading-relaxed">{s.desc}</p>
-              </div>
+      <section id="workflow" className="scroll-mt-16 px-4 sm:px-6 py-16 sm:py-20">
+        <Reveal className="max-w-6xl mx-auto">
+          <H2>How SwiftDesk works</H2>
+          <ol className="mt-8 grid sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            {FLOW.map(([title, text], i) => (
+              <li key={title} className="sd-panel p-4">
+                <span className="text-xs font-semibold text-blue-600">Step {i + 1}</span>
+                <p className="mt-1 text-sm font-semibold text-slate-900">{title}</p>
+                <p className="mt-1 text-xs text-slate-500">{text}</p>
+              </li>
             ))}
-          </div>
-        </div>
+          </ol>
+        </Reveal>
       </section>
 
-      {/* Pricing */}
-      <section id="pricing" className="px-4 sm:px-6 py-20">
+      <section id="pricing" className="scroll-mt-16 px-4 sm:px-6 py-16 sm:py-20 bg-white border-y border-slate-200">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-10">
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-cyan">Pricing & Plans</p>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white mt-2">
-              Simple SaaS pricing for every stage
+                        <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mt-2">
+              Plans and pricing
             </h2>
-            <div className="mt-5 inline-flex items-center p-1 rounded-xl bg-navy-800 border border-subtle">
+            <div className="mt-5 inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200">
               <button
                 type="button"
                 onClick={() => setBillingCycle('monthly')}
                 className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  billingCycle === 'monthly' ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'
+                  billingCycle === 'monthly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
                 }`}
               >
                 Monthly
@@ -415,7 +279,7 @@ function LandingPage() {
                 type="button"
                 onClick={() => setBillingCycle('yearly')}
                 className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  billingCycle === 'yearly' ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'
+                  billingCycle === 'yearly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
                 }`}
               >
                 Yearly
@@ -423,6 +287,9 @@ function LandingPage() {
             </div>
           </div>
 
+          {plans.length === 0 && (
+            <p className="text-center text-sm text-slate-500">Plan details are loading. If they don't appear, contact us below.</p>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {plans.map((plan) => {
               const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
@@ -430,29 +297,29 @@ function LandingPage() {
                 <div
                   key={plan.code}
                   className={`sd-card p-6 flex flex-col ${
-                    plan.isHighlighted ? 'border-brand-electric shadow-glow relative' : ''
+                    plan.isHighlighted ? '!border-blue-600' : ''
                   }`}
                 >
                   {plan.isHighlighted && (
-                    <span className="self-start text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-blue text-white mb-3">
+                    <span className="self-start text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 mb-3">
                       Recommended
                     </span>
                   )}
-                  <h3 className="text-xl font-bold text-white">{plan.name}</h3>
-                  <p className="text-xs text-slate-400 mt-1">{plan.description}</p>
+                  <h3 className="text-xl font-bold text-slate-900">{plan.name}</h3>
+                  <p className="text-xs text-slate-500 mt-1">{plan.description}</p>
                   <div className="mt-5 mb-5">
-                    <span className="text-3xl font-extrabold text-white">₹{Number(price).toLocaleString('en-IN')}</span>
-                    <span className="text-xs text-slate-400"> / {billingCycle === 'yearly' ? 'year' : 'month'}</span>
+                    <span className="text-3xl font-bold text-slate-900">₹{Number(price).toLocaleString('en-IN')}</span>
+                    <span className="text-xs text-slate-500"> / {billingCycle === 'yearly' ? 'year' : 'month'}</span>
                     {plan.trialDays > 0 && (
-                      <p className="text-[11px] text-brand-cyan font-medium mt-1">
+                      <p className="text-[11px] text-blue-600 font-medium mt-1">
                         Includes {plan.trialDays}-day free trial
                       </p>
                     )}
                   </div>
                   <ul className="space-y-2.5 flex-1 mb-6">
                     {(plan.features || []).map((f) => (
-                      <li key={f} className="flex items-start gap-2 text-xs text-slate-300">
-                        <Check className="w-4 h-4 text-brand-cyan shrink-0 mt-0.5" />
+                      <li key={f} className="flex items-start gap-2 text-xs text-slate-700">
+                        <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                         <span>{f}</span>
                       </li>
                     ))}
@@ -461,7 +328,7 @@ function LandingPage() {
                     to={`/register?plan=${plan.code}`}
                     className={plan.isHighlighted ? 'sd-btn-primary w-full' : 'sd-btn-secondary w-full'}
                   >
-                    Start Free Trial
+                    Get Started
                   </Link>
                 </div>
               );
@@ -470,45 +337,38 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* FAQ */}
-      <section id="faq" className="px-4 sm:px-6 py-20 border-t border-subtle bg-navy-900/40">
-        <div className="max-w-3xl mx-auto">
-          <div className="text-center mb-10">
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-cyan">FAQ</p>
-            <h2 className="text-3xl font-extrabold text-white mt-2">Frequently asked questions</h2>
-          </div>
-          <div className="space-y-3">
-            {FAQS.map((item, idx) => (
-              <div key={item.q} className="sd-card overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setOpenFaq(openFaq === idx ? -1 : idx)}
-                  className="w-full px-5 py-4 flex items-center justify-between text-left gap-4"
-                >
-                  <span className="text-sm font-semibold text-white">{item.q}</span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
-                      openFaq === idx ? 'rotate-180 text-brand-cyan' : ''
-                    }`}
-                  />
-                </button>
-                {openFaq === idx && (
-                  <p className="px-5 pb-4 text-sm text-slate-400 leading-relaxed">{item.a}</p>
-                )}
-              </div>
+
+      <section id="faq" className="scroll-mt-16 px-4 sm:px-6 py-16">
+        <Reveal className="max-w-3xl mx-auto">
+          <H2>Common questions</H2>
+          <div className="mt-6 sd-panel divide-y divide-slate-100">
+            {FAQS.map((f) => (
+              <details key={f.q} className="group px-5 py-4">
+                <summary className="cursor-pointer text-sm font-semibold text-slate-900">{f.q}</summary>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">{f.a}</p>
+              </details>
             ))}
           </div>
-        </div>
+        </Reveal>
       </section>
 
-      {/* Contact / Support */}
-      <section id="contact" className="px-4 sm:px-6 py-20">
-        <div className="max-w-4xl mx-auto sd-card p-6 sm:p-10 border-brand-blue/25">
-          <div className="text-center mb-8">
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-cyan">Contact & Support</p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-2">Have questions about SwiftDesk?</h2>
-            <p className="text-sm text-slate-400 mt-1">Send us a message and it goes directly to our platform support desk.</p>
+      <section id="contact" className="scroll-mt-16 px-4 sm:px-6 py-16 bg-white border-t border-slate-200">
+        <Reveal className="max-w-6xl mx-auto grid lg:grid-cols-5 gap-10">
+          <div className="lg:col-span-2">
+            <H2>Talk to us</H2>
+            <p className="mt-3 text-slate-600">Questions about setting up your restaurant? Reach us directly or send a message.</p>
+            <ul className="mt-6 space-y-3">
+              {CONTACTS.map(({ icon: Icon, label, value, href }) => (
+                <li key={label}>
+                  <a href={href} target={href.startsWith('https') ? '_blank' : undefined} rel="noreferrer" className="sd-panel flex items-center gap-3 p-3.5 hover:!border-blue-300">
+                    <Icon className="w-5 h-5 text-blue-600 shrink-0" />
+                    <span className="min-w-0"><span className="block text-xs text-slate-500">{label}</span><span className="block text-sm font-semibold break-all">{value}</span></span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
+          <div className="lg:col-span-3">
           <form onSubmit={handleSupportSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="sd-label">Your Name *</label>
@@ -577,22 +437,23 @@ function LandingPage() {
               </button>
             </div>
           </form>
-        </div>
+          </div>
+        </Reveal>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-subtle bg-navy-900/70 px-4 sm:px-6 py-10">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <SwiftDeskLogo size="sm" showTagline />
-          <div className="flex flex-wrap items-center gap-5 text-xs text-slate-400">
-            <Link to="/login" className="hover:text-white transition">Login</Link>
-            <Link to="/register" className="hover:text-white transition">Start Free Trial</Link>
-            <Link to="/super-admin/login" className="hover:text-white transition">Platform Admin</Link>
-          </div>
-          <p className="text-xs text-slate-500">© {new Date().getFullYear()} SwiftDesk. Run Smart. Serve Better.</p>
+      <footer className="border-t border-slate-200 px-4 sm:px-6 py-8">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-slate-600">
+          <SwiftDeskLogo size="sm" theme="light" />
+          <nav className="flex flex-wrap justify-center gap-5">
+            {NAV.map(([href, label]) => <a key={href} href={href} className="hover:text-slate-900">{label}</a>)}
+            <Link to="/login" className="hover:text-slate-900">Login</Link>
+            <Link to="/super-admin/login" className="hover:text-slate-900">Platform Admin</Link>
+          </nav>
+          <p className="text-xs text-slate-500">© {new Date().getFullYear()} SwiftDesk</p>
         </div>
       </footer>
     </div>
+    </MotionConfig>
   );
 }
 

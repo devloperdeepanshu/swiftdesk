@@ -155,7 +155,7 @@ function SubscriptionPage() {
     }
   }
 
-  if (loading) return <div className="bg-white rounded-3xl h-64 animate-pulse border border-orange-100" />;
+  if (loading) return <div className="bg-white rounded-xl h-64 animate-pulse border border-slate-200" />;
 
   const sub = data?.subscription;
   const plans = data?.plans || [];
@@ -194,12 +194,12 @@ function SubscriptionPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Subscription & Billing</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">Subscription & Billing</h1>
           <p className="text-sm text-slate-500">Manage your SwiftDesk plan, expiry date, upgrades and payment history.</p>
         </div>
         {data?.gatewayConfigured && (
           <span
-            className={`self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border ${
+            className={`self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${
               data.testMode
                 ? 'bg-blue-50 border-blue-200 text-blue-700'
                 : 'bg-emerald-50 border-emerald-200 text-emerald-700'
@@ -221,7 +221,7 @@ function SubscriptionPage() {
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex items-start gap-3 text-xs text-amber-900">
           <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
           <div>
-            <p className="font-extrabold text-amber-900">Razorpay Credentials Not Configured</p>
+            <p className="font-semibold text-amber-900">Razorpay Credentials Not Configured</p>
             <p className="mt-0.5 text-amber-800">
               Add <code className="bg-white px-1.5 py-0.5 rounded border border-amber-200">RAZORPAY_KEY_ID</code> and{' '}
               <code className="bg-white px-1.5 py-0.5 rounded border border-amber-200">RAZORPAY_KEY_SECRET</code> in server environment variables to enable billing.
@@ -232,17 +232,17 @@ function SubscriptionPage() {
 
       {/* Clear Active / Trial / Cancelled Status Banner */}
       {sub && (
-        <div className={`rounded-3xl border-2 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5 ${statusCardTheme.wrap}`}>
+        <div className={`rounded-xl border-2 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5 ${statusCardTheme.wrap}`}>
           <div className="flex items-start gap-4">
             <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm sd-keep-white ${statusCardTheme.iconBg}`}>
               <StatusIcon className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-xl font-extrabold text-slate-900">{statusCardTheme.title}</h2>
+                <h2 className="text-xl font-semibold text-slate-900">{statusCardTheme.title}</h2>
                 <StatusBadge status={sub.status} />
                 {daysLeft !== null && (sub.status === 'active' || sub.status === 'trial') && (
-                  <span className={`px-3 py-0.5 rounded-full text-xs font-extrabold border ${statusCardTheme.pill}`}>
+                  <span className={`px-3 py-0.5 rounded-full text-xs font-semibold border ${statusCardTheme.pill}`}>
                     {daysLeft} day{daysLeft === 1 ? '' : 's'} remaining
                   </span>
                 )}
@@ -298,14 +298,14 @@ function SubscriptionPage() {
       {/* Plans */}
       <div className="space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
-          <h3 className="text-lg font-extrabold text-slate-900">Available Plans</h3>
-          <div className="inline-flex p-1 rounded-2xl bg-white border border-orange-100 shadow-sm">
+          <h3 className="text-lg font-semibold text-slate-900">Available Plans</h3>
+          <div className="inline-flex p-1 rounded-2xl bg-white border border-slate-200 shadow-sm">
             {['monthly', 'yearly'].map((c) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => setCycle(c)}
-                className={`px-4 py-1.5 rounded-xl text-xs font-extrabold capitalize transition ${
+                className={`px-4 py-1.5 rounded-xl text-xs font-semibold capitalize transition ${
                   cycle === c ? 'bg-blue-600 text-white sd-keep-white' : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
@@ -322,29 +322,29 @@ function SubscriptionPage() {
             return (
               <div
                 key={p.code}
-                className={`bg-white rounded-3xl p-6 flex flex-col border-2 shadow-[0_6px_22px_rgba(15,23,42,0.05)] ${
+                className={`bg-white rounded-xl p-6 flex flex-col border-2 shadow-sm ${
                   isCurrent
                     ? 'border-emerald-500 bg-emerald-50/30'
                     : p.isHighlighted
                     ? 'border-blue-500'
-                    : 'border-orange-100'
+                    : 'border-slate-200'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-lg font-extrabold text-slate-900">{p.name}</h4>
+                  <h4 className="text-lg font-semibold text-slate-900">{p.name}</h4>
                   {isCurrent && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold uppercase">
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-semibold uppercase">
                       Active
                     </span>
                   )}
                   {!isCurrent && p.isHighlighted && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-extrabold uppercase">
+                    <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-semibold uppercase">
                       Popular
                     </span>
                   )}
                 </div>
                 <p className="text-xs text-slate-500 mt-1">{p.description}</p>
-                <p className="text-3xl font-extrabold text-slate-900 mt-4 mb-4">
+                <p className="text-3xl font-semibold text-slate-900 mt-4 mb-4">
                   ₹{Number(price).toLocaleString('en-IN')}
                   <span className="text-xs font-semibold text-slate-500"> / {cycle === 'yearly' ? 'year' : 'month'}</span>
                 </p>
@@ -375,8 +375,8 @@ function SubscriptionPage() {
       </div>
 
       {/* Payment History */}
-      <div className="bg-white rounded-3xl border border-orange-100 p-6 shadow-sm">
-        <h3 className="text-base font-extrabold text-slate-900 mb-3">Subscription Payment History</h3>
+      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <h3 className="text-base font-semibold text-slate-900 mb-3">Subscription Payment History</h3>
         {payments.length === 0 ? (
           <p className="text-xs text-slate-500">No subscription payments recorded yet.</p>
         ) : (
@@ -395,9 +395,9 @@ function SubscriptionPage() {
                 {payments.map((pay) => (
                   <tr key={pay._id}>
                     <td className="py-3 pr-3 text-slate-600">{formatDateTime(pay.paidAt || pay.createdAt)}</td>
-                    <td className="py-3 pr-3 font-extrabold text-slate-900">{pay.planName}</td>
+                    <td className="py-3 pr-3 font-semibold text-slate-900">{pay.planName}</td>
                     <td className="py-3 pr-3 capitalize text-slate-600">{pay.billingCycle}</td>
-                    <td className="py-3 pr-3 font-extrabold text-emerald-700">₹{Number(pay.amount).toLocaleString('en-IN')}</td>
+                    <td className="py-3 pr-3 font-semibold text-emerald-700">₹{Number(pay.amount).toLocaleString('en-IN')}</td>
                     <td className="py-3">
                       <StatusBadge
                         status={pay.status}

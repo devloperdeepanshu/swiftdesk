@@ -94,7 +94,7 @@ function MobileAppPage() {
     }
   }
 
-  if (loading) return <div className="bg-white rounded-3xl h-64 animate-pulse border border-orange-100" />;
+  if (loading) return <div className="bg-white rounded-xl h-64 animate-pulse border border-slate-200" />;
 
   const unlocked = Boolean(status?.unlocked || subscription?.modulesSnapshot?.mobileApp);
   const logoUrl = status?.logo ? resolveAssetUrl(status.logo) : '';
@@ -103,11 +103,11 @@ function MobileAppPage() {
   if (!unlocked) {
     return (
       <div className="max-w-2xl mx-auto">
-        <div className="bg-white rounded-3xl border border-amber-200 p-8 text-center shadow-[0_8px_28px_rgba(15,23,42,0.06)] space-y-4">
-          <div className="w-16 h-16 mx-auto rounded-3xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center">
+        <div className="bg-white rounded-xl border border-amber-200 p-8 text-center shadow-sm space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center">
             <Lock className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Install Your App Now</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">Install Your App Now</h1>
           <p className="text-sm text-slate-600 max-w-md mx-auto">
             Get your own branded phone app with <strong>your restaurant logo</strong> — no Play Store needed! Manage all orders, billing, tables and kitchen right from your phone.
           </p>
@@ -127,7 +127,7 @@ function MobileAppPage() {
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
-        <h1 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
+        <h1 className="text-2xl font-semibold text-slate-900 flex items-center gap-2.5">
           <span className="w-10 h-10 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center">
             <Smartphone className="w-5 h-5" />
           </span>
@@ -139,12 +139,12 @@ function MobileAppPage() {
       </div>
 
       {/* Hero Phone Preview Card */}
-      <div className="bg-gradient-to-br from-blue-600 via-blue-500 to-sky-500 rounded-3xl p-6 sm:p-8 text-white shadow-[0_14px_34px_rgba(37,99,235,0.25)] grid grid-cols-1 md:grid-cols-12 gap-6 items-center sd-keep-white">
+      <div className="bg-gradient-to-br from-blue-600 via-blue-500 to-sky-500 rounded-xl p-6 sm:p-8 text-white shadow-sm grid grid-cols-1 md:grid-cols-12 gap-6 items-center sd-keep-white">
         <div className="md:col-span-7 space-y-4">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-xs font-bold">
             <Sparkles className="w-3.5 h-3.5" /> Unlocked on {status?.planName || subscription?.planName} Plan
           </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight">
+          <h2 className="text-2xl sm:text-3xl font-semibold leading-tight">
             {appName || restaurant?.name} App on Your Phone
           </h2>
           <p className="text-sm text-blue-50">
@@ -152,14 +152,14 @@ function MobileAppPage() {
           </p>
           <div className="flex flex-wrap gap-3 pt-1">
             {installed ? (
-              <span className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-emerald-500 text-white font-extrabold text-sm">
+              <span className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-emerald-500 text-white font-semibold text-sm">
                 <CheckCircle2 className="w-5 h-5" /> Installed on Device
               </span>
             ) : (
               <button
                 type="button"
                 onClick={handleInstallNow}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-white hover:bg-blue-50 font-extrabold text-sm shadow-lg transition active:scale-95"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-white hover:bg-blue-50 font-semibold text-sm shadow-lg transition active:scale-95"
                 style={{ color: '#1d4ed8' }}
               >
                 <Smartphone className="w-5 h-5" /> Install Your App Now
@@ -171,7 +171,7 @@ function MobileAppPage() {
                 href={apkUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm shadow-lg transition"
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm shadow-lg transition"
               >
                 <Download className="w-5 h-5" /> Download Android APK
               </a>
@@ -191,7 +191,7 @@ function MobileAppPage() {
                   <UtensilsCrossed className="w-9 h-9" />
                 </div>
               )}
-              <p className="text-xs font-extrabold text-slate-900 line-clamp-1">{appName || restaurant?.name}</p>
+              <p className="text-xs font-semibold text-slate-900 line-clamp-1">{appName || restaurant?.name}</p>
               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
                 Your Branded App Icon
               </span>
@@ -207,8 +207,8 @@ function MobileAppPage() {
 
       {/* Simple 2-Step Install Instructions */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-white rounded-3xl border border-orange-100 p-5 shadow-sm space-y-2">
-          <h3 className="text-base font-extrabold text-slate-900">Android (Chrome) — Instant Install</h3>
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-2">
+          <h3 className="text-base font-semibold text-slate-900">Android (Chrome) — Instant Install</h3>
           <ol className="text-xs text-slate-600 space-y-1.5 list-decimal pl-4">
             <li>Open this website in Chrome on your phone.</li>
             <li>Tap <strong>Install Your App Now</strong> above (or Chrome menu <strong>⋮ → Install app</strong>).</li>
@@ -216,8 +216,8 @@ function MobileAppPage() {
           </ol>
         </div>
 
-        <div className="bg-white rounded-3xl border border-orange-100 p-5 shadow-sm space-y-2">
-          <h3 className="text-base font-extrabold text-slate-900">iPhone (Safari) — Instant Install</h3>
+        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-2">
+          <h3 className="text-base font-semibold text-slate-900">iPhone (Safari) — Instant Install</h3>
           <ol className="text-xs text-slate-600 space-y-1.5 list-decimal pl-4">
             <li>Open this website in Safari on your iPhone.</li>
             <li>Tap the <Share2 className="w-3 h-3 inline mx-0.5" /> <strong>Share</strong> icon at the bottom.</li>
@@ -227,20 +227,20 @@ function MobileAppPage() {
       </div>
 
       {/* Custom Branded Capacitor Android APK Section */}
-      <div className="bg-white rounded-3xl border border-orange-100 p-6 shadow-[0_6px_24px_rgba(15,23,42,0.05)] space-y-4">
+      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-extrabold text-slate-900">Android APK Download (Capacitor Build)</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Android APK Download (Capacitor Build)</h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Direct installable <code>.apk</code> packaged with your own restaurant logo and app name — no Play Store required.
             </p>
           </div>
           {apkUrl ? (
-            <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-extrabold">
+            <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
               APK Ready
             </span>
           ) : (
-            <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-extrabold">
+            <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold">
               On-Demand Build
             </span>
           )}
@@ -249,7 +249,7 @@ function MobileAppPage() {
         {apkUrl ? (
           <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
             <div className="text-xs text-emerald-900">
-              <p className="font-extrabold">Your Android APK is ready to download!</p>
+              <p className="font-semibold">Your Android APK is ready to download!</p>
               <p className="mt-0.5">Download on your Android phone, tap the file, allow "Install unknown apps", and start managing orders.</p>
             </div>
             <a href={apkUrl} target="_blank" rel="noreferrer" className="sd-btn-primary !bg-emerald-600 shrink-0">

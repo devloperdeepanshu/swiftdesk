@@ -139,7 +139,7 @@ function StaffPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Staff & Access Control</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">Staff & Access Control</h1>
           <p className="text-sm text-slate-500">
             Active staff: <strong className="text-slate-900">{staff.filter((s) => s.isActive).length}</strong> / {limit} plan limit. Change passwords & control access anytime.
           </p>
@@ -158,7 +158,7 @@ function StaffPage() {
           { role: 'Kitchen Staff', desc: 'Kitchen screen & order status updates', cls: 'bg-amber-50 border-amber-200 text-amber-700' },
         ].map((r) => (
           <div key={r.role} className={`rounded-2xl border p-4 ${r.cls}`}>
-            <p className="text-xs font-extrabold flex items-center gap-1.5">
+            <p className="text-xs font-semibold flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5" /> {r.role}
             </p>
             <p className="text-xs text-slate-600 mt-1">{r.desc}</p>
@@ -170,7 +170,7 @@ function StaffPage() {
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="bg-white rounded-3xl h-36 border border-orange-100" />
+            <div key={i} className="bg-white rounded-xl h-36 border border-slate-200" />
           ))}
         </div>
       ) : (
@@ -178,15 +178,15 @@ function StaffPage() {
           {staff.map((m) => (
             <div
               key={m.id}
-              className="bg-white rounded-3xl border border-orange-100 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4"
+              className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-sky-400 text-white font-extrabold text-base flex items-center justify-center shrink-0 uppercase sd-keep-white">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-sky-400 text-white font-semibold text-base flex items-center justify-center shrink-0 uppercase sd-keep-white">
                     {(m.name || 'S').slice(0, 1)}
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-base font-extrabold text-slate-900 truncate flex items-center gap-2">
+                    <h3 className="text-base font-semibold text-slate-900 truncate flex items-center gap-2">
                       {m.name}
                     </h3>
                     <p className="text-xs text-slate-500 truncate">{m.email}</p>

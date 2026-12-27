@@ -38,7 +38,7 @@
 /* No dark strip on overscroll behind light screens */
 html:has(.sd-light),
 body:has(.sd-light) {
-  background: #fffbf5;
+  background: #f7f7f5;
 }
 
 @layer components {
@@ -68,98 +68,66 @@ body:has(.sd-light) {
     @apply inline-flex items-center justify-center gap-2 rounded-xl hover:bg-white/5 text-slate-300 hover:text-white font-medium text-sm px-3 py-2 transition;
   }
 
-  /* Warm, Cute & Friendly Light Theme (Restaurant Panel & Customer QR Ordering) */
+  /* Soft-light theme (restaurant workspace, auth pages & customer QR ordering) */
   .sd-light {
-    background: radial-gradient(circle at 8% 0%, rgba(254, 215, 170, 0.28), transparent 36%),
-      radial-gradient(circle at 92% 4%, rgba(186, 230, 253, 0.35), transparent 36%),
-      #fffbf5;
-    color: #1e293b;
+    background: #f7f7f5;
+    color: #1f2937;
   }
+  .sd-light ::-webkit-scrollbar-track { background: transparent; }
+  .sd-light ::-webkit-scrollbar-thumb { background: #d4d4d8; }
+  .sd-light ::-webkit-scrollbar-thumb:hover { background: #a1a1aa; }
 
-  .sd-light ::-webkit-scrollbar-track {
-    background: #f8f4ee;
-  }
-  .sd-light ::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-  }
-  .sd-light ::-webkit-scrollbar-thumb:hover {
-    background: #60a5fa;
-  }
-
-  .sd-light .sd-card {
+  .sd-light .sd-card,
+  .sd-light .sd-card-hover,
+  .sd-panel {
     background-color: #ffffff;
-    border: 1px solid #f1e8dc;
-    border-radius: 1.5rem;
-    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+    border: 1px solid #e6e7e9;
+    border-radius: 0.875rem;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
     backdrop-filter: none;
-    color: #1e293b;
+    color: #1f2937;
   }
-  .sd-light .sd-card-hover {
-    background-color: #ffffff;
-    border: 1px solid #f1e8dc;
-    border-radius: 1.5rem;
-    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
-    transition: all 0.18s ease;
-    color: #1e293b;
-  }
+  .sd-light .sd-card-hover { transition: border-color 0.15s ease, box-shadow 0.15s ease; }
   .sd-light .sd-card-hover:hover {
-    border-color: #93c5fd;
-    box-shadow: 0 12px 28px rgba(37, 99, 235, 0.1);
-    transform: translateY(-1px);
+    border-color: #cdd2da;
+    box-shadow: 0 4px 14px rgba(16, 24, 40, 0.07);
   }
   .sd-light .sd-input {
     background-color: #ffffff;
-    border: 1.5px solid #e2e8f0;
-    border-radius: 0.9rem;
-    color: #0f172a;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    border: 1px solid #d9dce1;
+    border-radius: 0.625rem;
+    color: #111827;
   }
-  .sd-light .sd-input::placeholder {
-    color: #94a3b8;
-  }
+  .sd-light .sd-input::placeholder { color: #9ca3af; }
   .sd-light .sd-input:focus {
-    border-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    border-color: #3b64a8;
+    box-shadow: 0 0 0 3px rgba(59, 100, 168, 0.16);
   }
-  .sd-light .sd-label {
-    color: #475569;
-  }
+  .sd-light .sd-label { color: #4b5563; }
   .sd-light .sd-btn-primary {
-    border-radius: 0.95rem;
-    background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+    border-radius: 0.625rem;
+    background: #2f5597;
     color: #ffffff;
-    box-shadow: 0 8px 18px rgba(37, 99, 235, 0.24);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
   }
-  .sd-light .sd-btn-primary:hover {
-    background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
-  }
+  .sd-light .sd-btn-primary:hover { background: #274880; }
   .sd-light .sd-btn-secondary {
-    border-radius: 0.95rem;
-    background-color: #ffffff;
-    border: 1.5px solid #e2e8f0;
-    color: #1e293b;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    border-radius: 0.625rem;
+    background: #ffffff;
+    border: 1px solid #d9dce1;
+    color: #1f2937;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
   }
-  .sd-light .sd-btn-secondary:hover {
-    background-color: #f8fafc;
-    border-color: #cbd5e1;
-  }
+  .sd-light .sd-btn-secondary:hover { background: #f6f7f8; border-color: #c4c9d1; }
   .sd-light .sd-btn-danger {
-    border-radius: 0.95rem;
-    background-color: #fff1f2;
-    border: 1.5px solid #fecdd3;
-    color: #e11d48;
+    border-radius: 0.625rem;
+    background: #ffffff;
+    border: 1px solid #f3c6cc;
+    color: #be123c;
   }
-  .sd-light .sd-btn-danger:hover {
-    background-color: #ffe4e6;
-  }
-  .sd-light .sd-btn-ghost {
-    color: #475569;
-  }
-  .sd-light .sd-btn-ghost:hover {
-    background-color: #f1f5f9;
-    color: #0f172a;
-  }
+  .sd-light .sd-btn-danger:hover { background: #fff1f2; }
+  .sd-light .sd-btn-ghost { color: #4b5563; }
+  .sd-light .sd-btn-ghost:hover { background: #f1f2f4; color: #111827; }
 
   /* Automatic readable text harmonization inside warm light workspace for legacy utility classes */
   .sd-light h1,
@@ -173,10 +141,10 @@ body:has(.sd-light) {
     border: 1px solid #e2e8f0;
   }
   .sd-light .border-subtle {
-    border-color: #efe7dc !important;
+    border-color: #e6e7e9 !important;
   }
   .sd-light .divide-subtle\/60 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #f1ece4 !important;
+    border-color: #eef0f2 !important;
   }
   .sd-light .bg-navy-900,
   .sd-light .bg-navy-900\/90,
@@ -186,7 +154,7 @@ body:has(.sd-light) {
   .sd-light .bg-navy-850,
   .sd-light .bg-navy-800,
   .sd-light .bg-navy-800\/80 {
-    background-color: #fff9f2;
+    background-color: #f7f8f9;
   }
   .sd-light .text-slate-100,
   .sd-light .text-slate-200 {
@@ -228,6 +196,17 @@ body:has(.sd-light) {
   .sd-light .sd-keep-white * {
     color: #ffffff !important;
   }
+}
+
+/* Muted blue accent across the light workspace */
+.sd-light .bg-blue-600 { background-color: #2f5597; }
+.sd-light .hover\:bg-blue-700:hover { background-color: #274880; }
+.sd-light .text-blue-600, .sd-light .text-blue-700 { color: #2f5597; }
+.sd-light .border-blue-500, .sd-light .border-blue-600 { border-color: #2f5597; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  html { scroll-behavior: auto; }
 }
 
 @media print {

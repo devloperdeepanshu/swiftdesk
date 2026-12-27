@@ -55,6 +55,8 @@ function PosPage() {
   const [receiptOrder, setReceiptOrder] = useState(null);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [sizeFor, setSizeFor] = useState(null);
+  const [showDetails, setShowDetails] = useState(false);
+  const searchRef = useRef(null);
   const lastAdd = useRef({});
   const checkoutLock = useRef(false);
 
@@ -88,6 +90,20 @@ function PosPage() {
       return String(item.categoryId?._id || item.categoryId) === String(activeCategory);
     });
   }, [items, activeCategory, search]);
+
+  // "/" jumps to search, Ctrl/Cmd+Enter makes the bill.
+  const checkoutRef = useRef(null);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) checkoutRef.current?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // Fast ONE-TOUCH add — zero pop-ups ever!
   function quickAdd(item, variantName = '') {
@@ -261,6 +277,7 @@ function PosPage() {
       setCart([]);
       setCustomerName('');
       setCustomerPhone('');
+      setShowDetails(false);
       setOrderNotes('');
       setBillDiscountType('none');
       setBillDiscountValue('');
@@ -274,17 +291,19 @@ function PosPage() {
     }
   }
 
+  checkoutRef.current = cart.length && !receiptOrder && !sizeFor ? handleCheckout : null;
+
   const totalItems = cart.reduce((a, c) => a + c.quantity, 0);
 
   const cartPanel = (
     <div className="flex flex-col h-full bg-white">
-      <div className="px-4 py-3.5 border-b border-orange-100 flex items-center justify-between bg-gradient-to-r from-orange-50/60 to-sky-50/60">
+      <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center sd-keep-white">
             <ShoppingCart className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-sm font-extrabold text-slate-900">Bill Summary</h2>
+            <h2 className="text-sm font-semibold text-slate-900">Bill Summary</h2>
             <p className="text-[11px] font-semibold text-slate-500">{totalItems} item{totalItems === 1 ? '' : 's'} added</p>
           </div>
         </div>
@@ -300,7 +319,7 @@ function PosPage() {
       </div>
 
       {/* Order Type & Table */}
-      <div className="p-3 border-b border-orange-100 space-y-2.5">
+      <div className="p-3 border-b border-slate-200 space-y-2.5">
         <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl">
           {[
             { id: 'dine_in', label: 'Dine-In' },
@@ -311,7 +330,7 @@ function PosPage() {
               key={t.id}
               type="button"
               onClick={() => setOrderType(t.id)}
-              className={`py-2 rounded-xl text-xs font-extrabold transition ${
+              className={`py-2 rounded-xl text-xs font-semibold transition ${
                 orderType === t.id
                   ? 'bg-white text-blue-600 shadow-sm'
                   : 'text-slate-500 hover:text-slate-800'
@@ -329,7 +348,7 @@ function PosPage() {
               value={tableId}
               onChange={(e) => setTableId(e.target.value)}
             >
-              <option value="">🪑 Choose Table (Optional)</option>
+              <option value="">Choose table (optional)</option>
               {tables.map((t) => (
                 <option key={t._id} value={t._id}>
                   Table {t.tableNumber} — {t.status}
@@ -337,6 +356,12 @@ function PosPage() {
               ))}
             </select>
           )}
+          {!showDetails && (
+            <button type="button" onClick={() => setShowDetails(true)} className="col-span-2 text-left text-xs font-semibold text-blue-600 hover:underline">
+              + Customer details {customerName || customerPhone ? `(${customerName || customerPhone})` : ''}
+            </button>
+          )}
+          {showDetails && <>
           <input
             className="sd-input !py-1.5 !text-xs"
             placeholder="Customer name"
@@ -349,11 +374,12 @@ function PosPage() {
             value={customerPhone}
             onChange={(e) => setCustomerPhone(e.target.value)}
           />
+          </>}
         </div>
       </div>
 
       {/* Cart Items */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2 min-h-[150px] bg-[#FFFBF5]/60">
+      <div className="flex-1 overflow-y-auto p-3 space-y-2 min-h-[150px] bg-slate-50/60">
         {cart.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center py-8 text-slate-400">
             <ShoppingCart className="w-10 h-10 mb-2 opacity-40 text-blue-400" />
@@ -374,10 +400,10 @@ function PosPage() {
             const isExpanded = expandedCartKey === c.key;
 
             return (
-              <div key={c.key} className="rounded-2xl bg-white border border-orange-100 p-3 shadow-sm space-y-2">
+              <div key={c.key} className="rounded-2xl bg-white border border-slate-200 p-3 shadow-sm space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-extrabold text-slate-900 leading-snug">
+                    <p className="text-xs font-semibold text-slate-900 leading-snug">
                       {c.name}
                       {c.variantName ? <span className="text-blue-600"> ({c.variantName})</span> : ''}
                     </p>
@@ -386,7 +412,7 @@ function PosPage() {
                         + {c.addons.map((a) => a.name).join(', ')}
                       </p>
                     )}
-                    <p className="text-xs font-extrabold text-blue-600 mt-0.5">
+                    <p className="text-xs font-semibold text-blue-600 mt-0.5">
                       {formatMoney(Math.max(0, lineBase - lineDisc), sym)}
                     </p>
                   </div>
@@ -399,7 +425,7 @@ function PosPage() {
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
-                    <span className="w-6 text-center text-sm font-extrabold text-slate-900">{c.quantity}</span>
+                    <span className="w-6 text-center text-sm font-semibold text-slate-900">{c.quantity}</span>
                     <button
                       type="button"
                       onClick={() => updateQty(c.key, 1)}
@@ -501,7 +527,7 @@ function PosPage() {
       </div>
 
       {/* Totals & Payment */}
-      <div className="p-3.5 border-t border-orange-100 space-y-2.5 bg-white">
+      <div className="p-3.5 border-t border-slate-200 space-y-2.5 bg-white">
         <div className="grid grid-cols-3 gap-1.5">
           <select
             className="sd-input !py-1.5 !px-2 !text-xs font-semibold"
@@ -548,7 +574,7 @@ function PosPage() {
               <span className="font-semibold">{formatMoney(calc.tax, sym)}</span>
             </div>
           )}
-          <div className="flex justify-between text-lg font-extrabold text-slate-900 pt-1.5 border-t border-slate-200">
+          <div className="flex justify-between text-lg font-semibold text-slate-900 pt-1.5 border-t border-slate-200">
             <span>Total</span>
             <span className="text-emerald-600">{formatMoney(calc.grandTotal, sym)}</span>
           </div>
@@ -575,7 +601,7 @@ function PosPage() {
                     key={m.id}
                     type="button"
                     onClick={() => setPaymentMethod(m.id)}
-                    className={`flex flex-col items-center gap-1 py-2 rounded-2xl border-2 text-[11px] font-extrabold transition ${
+                    className={`flex flex-col items-center gap-1 py-2 rounded-2xl border-2 text-[11px] font-semibold transition ${
                       active
                         ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
                         : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300'
@@ -594,7 +620,7 @@ function PosPage() {
           type="button"
           disabled={submitting || cart.length === 0}
           onClick={handleCheckout}
-          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-extrabold text-sm shadow-[0_8px_20px_rgba(16,185,129,0.28)] flex items-center justify-center gap-2 transition active:scale-[0.98] disabled:opacity-50 sd-keep-white"
+          className="w-full py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition active:scale-[0.98] disabled:opacity-50 sd-keep-white"
         >
           <CheckCircle2 className="w-5 h-5" />
           {submitting
@@ -616,7 +642,18 @@ function PosPage() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               className="sd-input pl-10 !py-2.5"
-              placeholder="Search any dish or drink..."
+              ref={searchRef}
+              placeholder='Search dishes ( / ), Enter adds the first match'
+              onKeyDown={(e) => {
+                const first = filteredItems[0];
+                if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || !search.trim() || !first) return;
+                e.preventDefault();
+                const line = cart.find((c) => c.menuItemId === first._id);
+                if (first.variants?.length) setSizeFor(first);
+                else if (line) updateQty(line.key, 1);
+                else quickAdd(first);
+                setSearch('');
+              }}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -631,10 +668,10 @@ function PosPage() {
           <button
             type="button"
             onClick={() => setActiveCategory('popular')}
-            className={`px-4 py-2 rounded-full text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap border transition ${
+            className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap border transition ${
               activeCategory === 'popular'
-                ? 'bg-amber-500 border-amber-500 text-white shadow-sm sd-keep-white'
-                : 'bg-white border-orange-100 text-slate-700 hover:border-amber-300'
+                ? 'bg-blue-600 border-blue-600 text-white shadow-sm sd-keep-white'
+                : 'bg-white border-slate-200 text-slate-700 hover:border-amber-300'
             }`}
           >
             <Flame className="w-3.5 h-3.5" /> Popular
@@ -642,10 +679,10 @@ function PosPage() {
           <button
             type="button"
             onClick={() => setActiveCategory('all')}
-            className={`px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap border transition ${
+            className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
               activeCategory === 'all'
                 ? 'bg-blue-600 border-blue-600 text-white shadow-sm sd-keep-white'
-                : 'bg-white border-orange-100 text-slate-700 hover:border-blue-300'
+                : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'
             }`}
           >
             All ({items.length})
@@ -655,10 +692,10 @@ function PosPage() {
               key={cat._id}
               type="button"
               onClick={() => setActiveCategory(cat._id)}
-              className={`px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap border transition ${
+              className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
                 activeCategory === cat._id
                   ? 'bg-blue-600 border-blue-600 text-white shadow-sm sd-keep-white'
-                  : 'bg-white border-orange-100 text-slate-700 hover:border-blue-300'
+                  : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'
               }`}
             >
               {cat.name}
@@ -670,7 +707,7 @@ function PosPage() {
           {loading ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 animate-pulse">
               {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="bg-white rounded-3xl h-36 border border-orange-100" />
+                <div key={i} className="bg-white rounded-xl h-36 border border-slate-200" />
               ))}
             </div>
           ) : items.length === 0 ? (
@@ -708,15 +745,15 @@ function PosPage() {
                         handleCardTap(item);
                       }
                     }}
-                    className={`relative select-none cursor-pointer rounded-3xl p-3 flex flex-col justify-between transition-all active:scale-[0.96] border-2 ${
+                    className={`relative select-none cursor-pointer rounded-xl p-3 flex flex-col justify-between transition-all active:scale-[0.96] border-2 ${
                       qty > 0
-                        ? 'bg-blue-50/70 border-blue-500 shadow-[0_8px_20px_rgba(37,99,235,0.14)]'
-                        : 'bg-white border-orange-100/90 shadow-[0_4px_14px_rgba(15,23,42,0.04)] hover:border-blue-300'
+                        ? 'bg-blue-50/70 border-blue-500 shadow-sm'
+                        : 'bg-white border-slate-200 shadow-sm hover:border-blue-300'
                     }`}
                   >
                     {/* Live Qty Badge */}
                     {qty > 0 && (
-                      <span className="absolute -top-2 -right-2 min-w-[28px] h-7 px-2 rounded-full bg-blue-600 text-white text-xs font-extrabold flex items-center justify-center shadow-md sd-keep-white">
+                      <span className="absolute -top-2 -right-2 min-w-[28px] h-7 px-2 rounded-full bg-blue-600 text-white text-xs font-semibold flex items-center justify-center shadow-md sd-keep-white">
                         {qty}
                       </span>
                     )}
@@ -726,23 +763,19 @@ function PosPage() {
                         <img
                           src={resolveAssetUrl(item.image)}
                           alt={item.name}
-                          className="w-full h-24 object-cover rounded-2xl mb-2.5 border border-orange-100"
+                          className="w-full h-24 object-cover rounded-2xl mb-2.5 border border-slate-200"
                         />
-                      ) : (
-                        <div className="w-full h-16 rounded-2xl bg-gradient-to-br from-orange-50 to-amber-50/50 border border-orange-100/80 flex items-center justify-center mb-2.5 text-orange-400">
-                          <UtensilsCrossed className="w-6 h-6" />
-                        </div>
-                      )}
+                      ) : null}
                       <div className="flex items-start gap-1.5">
                         <span className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${dotColor}`} />
-                        <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 line-clamp-2 leading-tight">
+                        <h3 className="text-xs sm:text-sm font-semibold text-slate-900 line-clamp-2 leading-tight">
                           {item.name}
                         </h3>
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 mt-3">
-                      <span className="text-sm sm:text-base font-extrabold text-emerald-700">
+                      <span className="text-sm sm:text-base font-semibold text-emerald-700">
                         {formatMoney(item.price, sym)}
                       </span>
                       {qty > 0 ? (
@@ -766,7 +799,7 @@ function PosPage() {
                           </button>
                         </div>
                       ) : (
-                        <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-600 text-[11px] font-extrabold">
+                        <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-600 text-[11px] font-semibold">
                           + Add
                         </span>
                       )}
@@ -780,7 +813,7 @@ function PosPage() {
       </div>
 
       {/* Desktop Cart Sidebar */}
-      <div className="hidden lg:flex w-[390px] shrink-0 rounded-3xl border border-orange-100 shadow-[0_8px_28px_rgba(15,23,42,0.06)] overflow-hidden flex-col">
+      <div className="hidden lg:flex w-[390px] shrink-0 rounded-xl border border-slate-200 shadow-sm overflow-hidden flex-col">
         {cartPanel}
       </div>
 
@@ -789,7 +822,7 @@ function PosPage() {
         <button
           type="button"
           onClick={() => setMobileCartOpen(true)}
-          className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-extrabold flex items-center justify-between shadow-xl sd-keep-white"
+          className="w-full py-3.5 px-5 rounded-2xl bg-emerald-700 text-white font-semibold flex items-center justify-between shadow-xl sd-keep-white"
         >
           <span className="flex items-center gap-2">
             <ShoppingCart className="w-5 h-5" />
@@ -817,7 +850,7 @@ function PosPage() {
                     quickAdd(sizeFor, o.value);
                     setSizeFor(null);
                   }}
-                  className="w-full flex justify-between p-4 rounded-2xl border-2 border-slate-200 text-sm font-extrabold text-slate-900 disabled:opacity-50"
+                  className="w-full flex justify-between p-4 rounded-2xl border-2 border-slate-200 text-sm font-semibold text-slate-900 disabled:opacity-50"
                 >
                   <span>{o.label}{added ? ' ✓ added' : ''}</span>
                   <span>{formatMoney(o.price, sym)}</span>

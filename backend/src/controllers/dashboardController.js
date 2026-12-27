@@ -30,6 +30,7 @@ async function getDashboardOverview(req, res, next) {
       weekPayments,
       popularItemsAgg,
       recentActivity,
+      recentTransactions,
     ] = await Promise.all([
       Order.find({
         restaurantId,
@@ -68,6 +69,11 @@ async function getDashboardOverview(req, res, next) {
         .sort({ createdAt: -1 })
         .limit(8)
         .select('actorName action entity details createdAt')
+        .lean(),
+      Payment.find({ restaurantId })
+        .sort({ createdAt: -1 })
+        .limit(6)
+        .select('orderNumber billNumber amount method status createdAt')
         .lean(),
     ]);
 
@@ -139,6 +145,7 @@ async function getDashboardOverview(req, res, next) {
         })),
         recentOrders,
         recentActivity,
+        recentTransactions,
       },
     });
   } catch (err) {

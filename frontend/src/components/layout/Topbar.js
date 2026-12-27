@@ -1,13 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bell, LogOut, Menu, Wifi, WifiOff, CreditCard } from 'lucide-react';
+import { Bell, ChevronDown, Crown, LogOut, Menu, Plus, Settings } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { getRoleLabel } from '../../utils/format';
 import api from '../../services/api';
 
 function Topbar({ onOpenMenu }) {
-  const { user, logout } = useAuth();
+  const { user, restaurant, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
   const { socket, connected } = useSocket();
   const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState(0);
@@ -32,85 +35,86 @@ function Topbar({ onOpenMenu }) {
     return () => socket.off('notification:new', onNew);
   }, [socket]);
 
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const close = (e) => {
+      if (e.type === 'keydown' ? e.key === 'Escape' : !menuRef.current?.contains(e.target)) setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [menuOpen]);
+
   async function handleLogout() {
     await logout();
     navigate('/login');
   }
 
+  const accountLinks = [
+    { to: '/app/settings', label: 'Restaurant settings', icon: Settings, roles: ['owner', 'manager'] },
+    { to: '/app/subscription', label: 'Subscription', icon: Crown, roles: ['owner'] },
+  ].filter((l) => l.roles.includes(user?.role));
+
   return (
-    <header className="sticky top-0 z-20 h-16 bg-white/90 backdrop-blur-xl border-b border-orange-100 px-4 sm:px-6 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-20 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
-        <button
-          type="button"
-          onClick={onOpenMenu}
-          className="lg:hidden p-2 rounded-xl bg-orange-50 border border-orange-100 text-slate-700 hover:bg-orange-100"
-          aria-label="Open menu"
-        >
+        <button type="button" onClick={onOpenMenu} className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Open menu">
           <Menu className="w-5 h-5" />
         </button>
-
-        <div
-          className={`hidden sm:flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border ${
-            connected
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-              : 'bg-slate-50 border-slate-200 text-slate-500'
-          }`}
-        >
-          {connected ? (
-            <>
-              <Wifi className="w-3.5 h-3.5" />
-              <span>Live</span>
-            </>
-          ) : (
-            <>
-              <WifiOff className="w-3.5 h-3.5" />
-              <span>Connecting</span>
-            </>
-          )}
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-900 truncate">{restaurant?.name}</p>
+          <p className="flex items-center gap-1.5 text-xs text-slate-500">
+            <span className={`w-1.5 h-1.5 rounded-full ${connected ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+            {connected ? 'Live updates on' : 'Connecting…'}
+          </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2 shrink-0">
         {user?.role !== 'kitchen' && (
-          <Link to="/app/pos" className="hidden sm:inline-flex sd-btn-primary !py-2 !px-4 !text-xs">
-            <CreditCard className="w-4 h-4" />
-            New Bill (POS)
+          <Link to="/app/pos" className="hidden sm:inline-flex sd-btn-primary !py-2">
+            <Plus className="w-4 h-4" /> New bill
           </Link>
         )}
-
-        <Link
-          to="/app/notifications"
-          className="relative p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-200 hover:bg-blue-50 transition"
-          aria-label="Notifications"
-        >
-          <Bell className="w-4 h-4" />
+        <Link to="/app/notifications" className="relative p-2.5 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Notifications">
+          <Bell className="w-5 h-5" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
+            <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-semibold flex items-center justify-center">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
         </Link>
 
-        <div className="hidden md:flex items-center gap-2.5 pl-2 pr-3 py-1 rounded-2xl bg-orange-50/70 border border-orange-100">
-          <div className="w-8 h-8 rounded-xl bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center uppercase sd-keep-white">
-            {(user?.name || 'U').slice(0, 1)}
-          </div>
-          <div className="flex flex-col leading-tight">
-            <span className="text-xs font-extrabold text-slate-900">{user?.name}</span>
-            <span className="text-[10px] text-blue-600 font-bold uppercase tracking-wide">
-              {getRoleLabel(user?.role)}
+        <div className="relative" ref={menuRef}>
+          <button type="button" onClick={() => setMenuOpen((v) => !v)} className="flex items-center gap-2 p-1 rounded-lg hover:bg-slate-100" aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Account menu">
+            <span className="w-8 h-8 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-sm font-semibold flex items-center justify-center uppercase">
+              {(user?.name || 'U').slice(0, 1)}
             </span>
-          </div>
+            <span className="hidden md:block text-sm font-medium text-slate-800 max-w-[140px] truncate">{user?.name}</span>
+            <ChevronDown className="hidden md:block w-4 h-4 text-slate-400" />
+          </button>
+          <AnimatePresence>
+            {menuOpen && (
+              <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.12 }} role="menu" className="absolute right-0 mt-2 w-60 sd-panel !shadow-lg py-1.5">
+                <div className="px-4 py-2 border-b border-slate-100">
+                  <p className="text-sm font-semibold text-slate-900 truncate">{user?.name}</p>
+                  <p className="text-xs text-slate-500 truncate">{getRoleLabel(user?.role)} · {user?.email}</p>
+                </div>
+                {accountLinks.map(({ to, label, icon: Icon }) => (
+                  <Link key={to} to={to} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">
+                    <Icon className="w-4 h-4 text-slate-400" /> {label}
+                  </Link>
+                ))}
+                <button type="button" role="menuitem" onClick={handleLogout} className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-rose-700 hover:bg-rose-50">
+                  <LogOut className="w-4 h-4" /> Log out
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition"
-          title="Log out"
-        >
-          <LogOut className="w-4 h-4" />
-        </button>
       </div>
     </header>
   );

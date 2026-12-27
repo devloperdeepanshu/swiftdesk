@@ -202,7 +202,7 @@ function MenuPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-white">Menu & Categories</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Menu & Categories</h1>
           <p className="text-sm text-slate-400">Changes reflect immediately in POS and your customer QR menu.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -328,7 +328,7 @@ function MenuPage() {
                     {item.isPopular && <Flame className="w-4 h-4 text-amber-400 shrink-0" title="Popular item" />}
                   </div>
                   <p className="text-[11px] text-slate-400 mt-0.5">{item.categoryId?.name || 'Category'}</p>
-                  <p className="text-sm font-extrabold text-brand-cyan mt-1">{formatMoney(item.price, sym)}</p>
+                  <p className="text-sm font-semibold text-brand-cyan mt-1">{formatMoney(item.price, sym)}</p>
                   {(item.variants?.length > 0 || item.addons?.length > 0) && (
                     <p className="text-[10px] text-slate-500 mt-1">
                       {item.variants?.length || 0} variants · {item.addons?.length || 0} add-ons

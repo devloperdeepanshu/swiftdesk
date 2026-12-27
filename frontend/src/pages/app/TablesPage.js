@@ -118,7 +118,7 @@ function TablesPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-white">Tables & QR Ordering</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Tables & QR Ordering</h1>
           <p className="text-sm text-slate-400">Monitor occupied tables and share table-specific QR menu codes.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -187,16 +187,16 @@ function TablesPage() {
             const tableQrUrl = `${origin}/m/${tbl.qrToken}`;
             const borderCls =
               tbl.status === 'occupied'
-                ? 'border-amber-500/45 bg-amber-500/[0.04]'
+                ? '!border-amber-300 !bg-amber-50/40'
                 : tbl.status === 'reserved'
-                ? 'border-purple-500/45 bg-purple-500/[0.04]'
-                : 'border-emerald-500/30';
+                ? '!border-purple-300 !bg-purple-50/40'
+                : '';
             return (
               <div key={tbl._id} className={`sd-card p-4 flex flex-col justify-between gap-3 ${borderCls}`}>
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-lg font-extrabold text-white">Table {tbl.tableNumber}</h3>
+                      <h3 className="text-lg font-semibold text-slate-900">Table {tbl.tableNumber}</h3>
                       <p className="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
                         <Users className="w-3 h-3" /> {tbl.capacity} seats · {tbl.zone}
                       </p>

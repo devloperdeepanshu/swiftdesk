@@ -41,7 +41,7 @@ function Modal({ open, onClose, title, subtitle, size = 'md', children }) {
             transition={{ duration: 0.18 }}
             className={`relative w-full ${widths[size] || widths.md} ${
               isLight
-                ? 'bg-white border border-orange-100 rounded-3xl shadow-2xl text-slate-800'
+                ? 'bg-white border border-slate-200 rounded-xl shadow-2xl text-slate-800'
                 : 'bg-navy-850 border border-subtle rounded-2xl shadow-card text-slate-100'
             } max-h-[90vh] flex flex-col overflow-hidden`}
           >
@@ -51,7 +51,7 @@ function Modal({ open, onClose, title, subtitle, size = 'md', children }) {
               } shrink-0`}
             >
               <div>
-                <h3 className={`text-lg font-extrabold ${isLight ? 'text-slate-900' : 'text-white'}`}>{title}</h3>
+                <h3 className={`text-lg font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>{title}</h3>
                 {subtitle && (
                   <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>{subtitle}</p>
                 )}

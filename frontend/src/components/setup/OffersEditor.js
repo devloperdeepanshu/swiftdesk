@@ -5,7 +5,7 @@ function OffersEditor({ offers, onChange }) {
   return (
     <div className="space-y-2">
       {offers.map((o, i) => (
-        <div key={i} className="rounded-2xl border border-orange-100 p-3 space-y-2">
+        <div key={i} className="rounded-2xl border border-slate-200 p-3 space-y-2">
           <input className="sd-input" maxLength={80} placeholder="Offer, e.g. 10% off on lunch" value={o.title} onChange={(e) => update(i, 'title', e.target.value)} />
           <input className="sd-input" maxLength={160} placeholder="Details (optional), e.g. 12–3 pm, weekdays" value={o.detail} onChange={(e) => update(i, 'detail', e.target.value)} />
           <button type="button" className="text-xs font-bold text-rose-600" onClick={() => onChange(offers.filter((_, n) => n !== i))}>

@@ -4,6 +4,7 @@ const { sanitizeString } = require('../middleware/validate');
 const { generateSecureToken } = require('../utils/generators');
 const AuditLog = require('../models/AuditLog');
 const MenuItem = require('../models/MenuItem');
+const { validCoords, MIN_RADIUS, MAX_RADIUS } = require('../utils/geoFence');
 const { logAudit } = require('../utils/audit');
 
 const CURRENCY_SYMBOLS = {
@@ -168,6 +169,40 @@ async function listActivity(req, res, next) {
   }
 }
 
+async function updateGeoFence(req, res, next) {
+  try {
+    const r = req.restaurant;
+    const { enabled, lat, lng, radiusMeters } = req.body || {};
+    const hasCoords = validCoords(lat, lng);
+    if (enabled && !hasCoords) {
+      return res.status(400).json({ success: false, message: 'Set the restaurant location before turning this on.' });
+    }
+    const radius = Math.round(Number(radiusMeters));
+    if (!(radius >= MIN_RADIUS && radius <= MAX_RADIUS)) {
+      return res.status(400).json({ success: false, message: `Area must be between ${MIN_RADIUS} and ${MAX_RADIUS} metres.` });
+    }
+
+    r.geoFence = { enabled: Boolean(enabled), lat: hasCoords ? lat : null, lng: hasCoords ? lng : null, radiusMeters: radius };
+    await r.save();
+
+    await logAudit({
+      restaurantId: r._id,
+      actorType: 'user',
+      actorId: req.user._id,
+      actorName: req.user.name,
+      action: 'ORDER_AREA_UPDATED',
+      entity: 'Restaurant',
+      entityId: r._id,
+      details: { enabled: r.geoFence.enabled, radiusMeters: radius },
+      ipAddress: req.ip,
+    });
+
+    return res.json({ success: true, message: 'Ordering area saved.', data: { restaurant: r } });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function updateSettings(req, res, next) {
   try {
     const r = req.restaurant;
@@ -321,4 +356,5 @@ async function requestBrandedApk(req, res, next) {
 }
 
 module.exports = {
+  updateGeoFence,
   listActivity, getProfile, completeOnboarding, updateSettings, getMobileAppStatus, requestBrandedApk };

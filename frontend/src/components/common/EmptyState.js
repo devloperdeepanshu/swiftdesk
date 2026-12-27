@@ -7,9 +7,9 @@ function EmptyState({ icon: Icon, title, description, action }) {
 
   return (
     <div
-      className={`flex flex-col items-center justify-center text-center py-12 px-6 rounded-3xl border border-dashed ${
+      className={`flex flex-col items-center justify-center text-center py-12 px-6 rounded-xl border border-dashed ${
         isLight
-          ? 'border-orange-200 bg-white/80'
+          ? 'border-slate-200 bg-white/80'
           : 'border-navy-600/80 bg-navy-900/40'
       }`}
     >
@@ -24,7 +24,7 @@ function EmptyState({ icon: Icon, title, description, action }) {
           <Icon className="w-7 h-7" />
         </div>
       )}
-      <h4 className={`text-base font-extrabold ${isLight ? 'text-slate-900' : 'text-white'}`}>{title}</h4>
+      <h4 className={`text-base font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>{title}</h4>
       {description && (
         <p className={`text-sm mt-1 max-w-md ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>{description}</p>
       )}

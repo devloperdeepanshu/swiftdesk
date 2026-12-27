@@ -3,9 +3,11 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Building2, Mail, Lock, User, Phone } from 'lucide-react';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
 import { useAuth } from '../../context/AuthContext';
+import { usePageMeta } from '../../utils/seo';
 import { useToast } from '../../context/ToastContext';
 
 function RegisterPage() {
+  usePageMeta({ title: 'Start your free trial — SwiftDesk', description: 'Create your SwiftDesk workspace for POS billing, QR ordering and kitchen display.', path: '/register' });
   const { register } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
@@ -41,17 +43,16 @@ function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-navy-950 relative overflow-hidden">
-      <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[700px] h-[360px] bg-brand-blue/15 blur-3xl rounded-full" />
+    <div className="min-h-screen flex items-center justify-center p-4 sd-light relative overflow-hidden">
       <div className="w-full max-w-lg relative z-10">
         <div className="flex justify-center mb-6">
           <Link to="/">
-            <SwiftDeskLogo size="lg" showTagline />
+            <SwiftDeskLogo size="lg" showTagline theme="light" />
           </Link>
         </div>
 
-        <div className="sd-card p-6 sm:p-8 border-brand-blue/25 shadow-card">
-          <h1 className="text-2xl font-extrabold text-white">Start your free trial</h1>
+        <div className="sd-card p-6 sm:p-8 ">
+          <h1 className="text-2xl font-semibold text-slate-900">Start your free trial</h1>
           <p className="text-sm text-slate-400 mt-1">
             Launch your private SwiftDesk restaurant workspace in minutes.
           </p>
@@ -152,7 +153,7 @@ function RegisterPage() {
 
           <p className="text-xs text-center text-slate-400 mt-6">
             Already have an account?{' '}
-            <Link to="/login" className="text-brand-cyan font-semibold hover:underline">
+            <Link to="/login" className="text-blue-600 font-semibold hover:underline">
               Sign in
             </Link>
           </p>

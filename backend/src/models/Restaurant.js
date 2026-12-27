@@ -52,6 +52,12 @@ const restaurantSchema = new mongoose.Schema(
       showWelcome: { type: Boolean, default: true },
       accentColor: { type: String, default: '', maxlength: 7 },
     },
+    geoFence: {
+      enabled: { type: Boolean, default: false },
+      lat: { type: Number, default: null, min: -90, max: 90 },
+      lng: { type: Number, default: null, min: -180, max: 180 },
+      radiusMeters: { type: Number, default: 150, min: 50, max: 2000 },
+    },
     offers: {
       type: [
         new mongoose.Schema(

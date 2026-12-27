@@ -7,6 +7,7 @@ const Subscription = require('../models/Subscription');
 const { isSubscriptionExpired } = require('../middleware/rbac');
 const { calculateOrderTotals } = require('../utils/orderCalculator');
 const { getNextOrderNumber, generateShortToken } = require('../utils/generators');
+const { checkGeoFence } = require('../utils/geoFence');
 const { sanitizeString } = require('../middleware/validate');
 const { createAndEmitNotification, emitToRestaurant } = require('../utils/notifications');
 
@@ -70,6 +71,8 @@ async function getPublicMenu(req, res, next) {
           openingHours: restaurant.openingHours,
           menuTheme: restaurant.menuTheme,
           offers: restaurant.offers || [],
+          // Only whether to ask for location; the coordinates stay on the server.
+          locationRequired: Boolean(restaurant.geoFence?.enabled),
         },
         table: table
           ? {
@@ -124,6 +127,11 @@ async function placePublicOrder(req, res, next) {
         success: false,
         message: 'Online ordering is paused right now. Please order with the staff.',
       });
+    }
+
+    const outside = checkGeoFence(restaurant.geoFence, req.body.location);
+    if (outside) {
+      return res.status(403).json({ success: false, ...outside });
     }
 
     // A table with several orders nobody has accepted yet is either a double-order or a prank.
@@ -228,6 +236,11 @@ async function requestAssist(req, res, next) {
     const sub = await Subscription.findOne({ restaurantId: restaurant._id }).lean();
     if (isSubscriptionExpired(sub)) {
       return res.status(403).json({ success: false, message: 'Please call the staff directly.' });
+    }
+
+    const outside = checkGeoFence(restaurant.geoFence, req.body.location);
+    if (outside) {
+      return res.status(403).json({ success: false, ...outside });
     }
 
     const key = `${table._id}:${type}`;

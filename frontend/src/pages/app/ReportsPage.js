@@ -97,7 +97,7 @@ function ReportsPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Sales Reports</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">Sales Reports</h1>
           <p className="text-sm text-slate-500">Pick any day, any range, or any staff member to view clear live reports.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -121,7 +121,7 @@ function ReportsPage() {
       </div>
 
       {/* Friendly Filter Card */}
-      <div className="bg-white rounded-3xl border border-orange-100 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.04)] space-y-4">
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {[
             { id: 'today', label: 'Today' },
@@ -135,10 +135,10 @@ function ReportsPage() {
               key={p.id}
               type="button"
               onClick={() => setPeriod(p.id)}
-              className={`px-4 py-2 rounded-2xl text-xs font-extrabold border transition ${
+              className={`px-4 py-2 rounded-2xl text-xs font-semibold border transition ${
                 period === p.id
                   ? 'bg-blue-600 border-blue-600 text-white shadow-sm sd-keep-white'
-                  : 'bg-orange-50/70 border-orange-100 text-slate-700 hover:border-blue-300'
+                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-blue-300'
               }`}
             >
               {p.label}
@@ -200,7 +200,7 @@ function ReportsPage() {
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="bg-white rounded-3xl h-28 border border-orange-100" />
+            <div key={i} className="bg-white rounded-xl h-28 border border-slate-200" />
           ))}
         </div>
       ) : (
@@ -237,10 +237,10 @@ function ReportsPage() {
           </div>
 
           {/* Dynamic Day-by-Day Bar Chart */}
-          <div className="bg-white rounded-3xl border border-orange-100 p-6 shadow-[0_6px_24px_rgba(15,23,42,0.05)]">
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
             <div className="flex items-center justify-between mb-5">
               <div>
-                <h2 className="text-lg font-extrabold text-slate-900">Day-by-Day Sales Chart</h2>
+                <h2 className="text-lg font-semibold text-slate-900">Day-by-Day Sales Chart</h2>
                 <p className="text-xs text-slate-500">Every bar shows total ₹ sales and order count</p>
               </div>
             </div>
@@ -254,7 +254,7 @@ function ReportsPage() {
                     const pct = val > 0 ? Math.max(12, Math.round((val / maxDaySales) * 100)) : 4;
                     return (
                       <div key={d.date} className="w-16 sm:w-20 flex flex-col items-center h-full justify-end gap-1.5">
-                        <span className="text-[11px] font-extrabold text-emerald-700 whitespace-nowrap">
+                        <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
                           {val > 0 ? formatMoney(val, sym) : '₹0'}
                         </span>
                         <div className="w-full max-w-[54px] flex-1 bg-blue-50/70 border border-blue-100 rounded-2xl flex items-end overflow-hidden">
@@ -278,8 +278,8 @@ function ReportsPage() {
           </div>
 
           {/* Staff-Wise Sales Cards */}
-          <div className="bg-white rounded-3xl border border-orange-100 p-6 shadow-[0_6px_24px_rgba(15,23,42,0.05)]">
-            <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2 mb-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2 mb-4">
               <Users className="w-5 h-5 text-blue-600" /> Staff-Wise Sales
             </h2>
             {staffBreakdown.length === 0 ? (
@@ -294,11 +294,11 @@ function ReportsPage() {
                     className={`text-left p-4 rounded-2xl border-2 transition ${
                       staffId === st.id
                         ? 'bg-blue-50 border-blue-500'
-                        : 'bg-orange-50/50 border-orange-100 hover:border-blue-300'
+                        : 'bg-slate-50 border-slate-200 hover:border-blue-300'
                     }`}
                   >
-                    <p className="text-sm font-extrabold text-slate-900 truncate">{st.name}</p>
-                    <p className="text-xl font-extrabold text-emerald-700 mt-1">{formatMoney(st.grossSales, sym)}</p>
+                    <p className="text-sm font-semibold text-slate-900 truncate">{st.name}</p>
+                    <p className="text-xl font-semibold text-emerald-700 mt-1">{formatMoney(st.grossSales, sym)}</p>
                     <p className="text-xs font-semibold text-slate-500 mt-0.5">
                       {st.orders} orders · Paid: {formatMoney(st.paidSales, sym)}
                     </p>
@@ -310,37 +310,37 @@ function ReportsPage() {
 
           {/* Payment / Best Sellers / Categories */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="bg-white rounded-3xl border border-orange-100 p-5 space-y-3 shadow-sm">
-              <h2 className="text-base font-extrabold text-slate-900">Payment Breakdown</h2>
+            <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 shadow-sm">
+              <h2 className="text-base font-semibold text-slate-900">Payment Breakdown</h2>
               {['cash', 'upi', 'card', 'other'].map((m) => (
                 <div key={m} className="flex items-center justify-between text-sm py-2.5 px-3 rounded-2xl bg-slate-50 border border-slate-100">
-                  <span className="uppercase font-extrabold text-slate-600 text-xs">{m}</span>
-                  <span className="font-extrabold text-slate-900">{formatMoney(pay[m] || 0, sym)}</span>
+                  <span className="uppercase font-semibold text-slate-600 text-xs">{m}</span>
+                  <span className="font-semibold text-slate-900">{formatMoney(pay[m] || 0, sym)}</span>
                 </div>
               ))}
             </div>
 
-            <div className="bg-white rounded-3xl border border-orange-100 p-5 space-y-3 shadow-sm">
-              <h2 className="text-base font-extrabold text-slate-900">Best-Selling Dishes</h2>
+            <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 shadow-sm">
+              <h2 className="text-base font-semibold text-slate-900">Best-Selling Dishes</h2>
               {(report?.bestSellingItems || []).length === 0 ? (
                 <p className="text-xs text-slate-500">No items sold during this period.</p>
               ) : (
                 <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
                   {report.bestSellingItems.map((i) => (
-                    <div key={i.name} className="flex items-center justify-between p-2.5 rounded-2xl bg-orange-50/50 border border-orange-100 text-xs">
+                    <div key={i.name} className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
                       <div className="min-w-0 pr-2">
-                        <p className="font-extrabold text-slate-900 truncate">{i.name}</p>
+                        <p className="font-semibold text-slate-900 truncate">{i.name}</p>
                         <p className="text-[11px] text-slate-500">{i.category} · {i.quantity} sold</p>
                       </div>
-                      <span className="font-extrabold text-blue-600 shrink-0">{formatMoney(i.revenue, sym)}</span>
+                      <span className="font-semibold text-blue-600 shrink-0">{formatMoney(i.revenue, sym)}</span>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            <div className="bg-white rounded-3xl border border-orange-100 p-5 space-y-3 shadow-sm">
-              <h2 className="text-base font-extrabold text-slate-900">Category Sales</h2>
+            <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 shadow-sm">
+              <h2 className="text-base font-semibold text-slate-900">Category Sales</h2>
               {(report?.categoryBreakdown || []).length === 0 ? (
                 <p className="text-xs text-slate-500">No category sales in this period.</p>
               ) : (
@@ -348,10 +348,10 @@ function ReportsPage() {
                   {report.categoryBreakdown.map((c) => (
                     <div key={c.category} className="flex items-center justify-between p-2.5 rounded-2xl bg-emerald-50/60 border border-emerald-100 text-xs">
                       <div>
-                        <p className="font-extrabold text-slate-900">{c.category}</p>
+                        <p className="font-semibold text-slate-900">{c.category}</p>
                         <p className="text-[11px] text-slate-500">{c.quantity} items sold</p>
                       </div>
-                      <span className="font-extrabold text-emerald-700">{formatMoney(c.revenue, sym)}</span>
+                      <span className="font-semibold text-emerald-700">{formatMoney(c.revenue, sym)}</span>
                     </div>
                   ))}
                 </div>
@@ -360,8 +360,8 @@ function ReportsPage() {
           </div>
 
           {/* Spacious Transactions List */}
-          <div className="bg-white rounded-3xl border border-orange-100 p-6 shadow-[0_6px_24px_rgba(15,23,42,0.05)]">
-            <h2 className="text-lg font-extrabold text-slate-900 mb-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+            <h2 className="text-lg font-semibold text-slate-900 mb-4">
               Transactions ({(report?.transactions || []).length})
             </h2>
             {(report?.transactions || []).length === 0 ? (
@@ -375,7 +375,7 @@ function ReportsPage() {
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-extrabold text-slate-900">
+                        <span className="text-sm font-semibold text-slate-900">
                           {t.tableNumber && t.tableNumber !== '-' ? `Table ${t.tableNumber}` : getOrderTypeLabel(t.orderType)}
                         </span>
                         <span className="text-xs font-semibold text-slate-500">#{t.orderNumber}</span>
@@ -388,7 +388,7 @@ function ReportsPage() {
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <StatusBadge status={t.paymentStatus} label={`${t.paymentMethod} • ${t.paymentStatus}`} />
-                      <span className="text-lg font-extrabold text-emerald-700">{formatMoney(t.grandTotal, sym)}</span>
+                      <span className="text-lg font-semibold text-emerald-700">{formatMoney(t.grandTotal, sym)}</span>
                     </div>
                   </div>
                 ))}

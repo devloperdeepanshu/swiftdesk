@@ -17,6 +17,21 @@ const NEXT_STATUS = {
   ready: 'completed',
 };
 
+const STATUS_TABS = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active' },
+  { id: 'pending', label: 'Pending' },
+  { id: 'accepted', label: 'Accepted' },
+  { id: 'preparing', label: 'Preparing' },
+  { id: 'ready', label: 'Ready' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'cancelled', label: 'Cancelled' },
+];
+
+const COLS = 'grid-cols-[1.1fr_1fr_1.5fr_.7fr_.7fr_.7fr_1.4fr] gap-x-4';
+// Spelled out so Tailwind can see the class names.
+const XL_COLS = 'xl:grid-cols-[1.1fr_1fr_1.5fr_.7fr_.7fr_.7fr_1.4fr]';
+
 function OrdersPage() {
   const { restaurant, user } = useAuth();
   const { socket } = useSocket();
@@ -110,7 +125,7 @@ function OrdersPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-white">Orders</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Orders</h1>
           <p className="text-sm text-slate-400">Manage dine-in, takeaway, online and QR orders in real time.</p>
         </div>
         <button type="button" onClick={loadOrders} className="sd-btn-secondary self-start">
@@ -119,28 +134,27 @@ function OrdersPage() {
       </div>
 
       {/* Filters */}
-      <div className="sd-card p-4 flex flex-col md:flex-row gap-3">
+      <div className="flex gap-1 overflow-x-auto border-b border-slate-200">
+        {STATUS_TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setStatusFilter(t.id)}
+            className={`px-3 py-2 -mb-px border-b-2 text-sm whitespace-nowrap ${
+              statusFilter === t.id ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            className="sd-input pl-10"
-            placeholder="Search order #, bill #, customer, table..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <input className="sd-input pl-10" placeholder="Search order #, bill #, customer, table..." value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <select className="sd-input md:w-44" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="all">All Statuses</option>
-          <option value="active">Active Only</option>
-          <option value="pending">Pending</option>
-          <option value="accepted">Accepted</option>
-          <option value="preparing">Preparing</option>
-          <option value="ready">Ready</option>
-          <option value="completed">Completed</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
-        <select className="sd-input md:w-40" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-          <option value="all">All Types</option>
+        <select className="sd-input sm:w-44" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Order type">
+          <option value="all">All types</option>
           <option value="dine_in">Dine-In</option>
           <option value="takeaway">Takeaway</option>
           <option value="qr">QR Order</option>
@@ -149,111 +163,73 @@ function OrdersPage() {
       </div>
 
       {loading ? (
-        <div className="sd-card h-64 animate-pulse" />
+        <div className="sd-panel h-64 animate-pulse" />
       ) : orders.length === 0 ? (
-        <EmptyState
-          icon={ShoppingBag}
-          title="No orders found"
-          description="Orders placed via POS or customer Table QR codes will appear here live."
-        />
+        <EmptyState icon={ShoppingBag} title="No orders found" description="Orders placed via POS or table QR codes appear here live." />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {orders.map((order) => {
-            const next = NEXT_STATUS[order.status];
-            const canComplete = user?.role !== 'kitchen' || ['accepted', 'preparing', 'ready'].includes(next);
-            return (
-              <div key={order._id} className="sd-card p-4 flex flex-col justify-between gap-3">
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-lg font-extrabold text-slate-900">
-                        {order.tableNumber ? `Table ${order.tableNumber}` : getOrderTypeLabel(order.orderType)}
-                      </h3>
-                      <p className="text-[11px] font-semibold text-slate-500">
-                        {getOrderTypeLabel(order.orderType)} · #{order.orderNumber}{order.rating ? ` · ${order.rating}★` : ''} · {formatDateTime(order.createdAt)}
-                      </p>
-                    </div>
-                    <StatusBadge status={order.status} />
+        <div className="sd-panel overflow-hidden">
+          <div className={`hidden xl:grid ${COLS} px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500`}>
+            <span>Order</span><span>Type / Table</span><span>Items</span><span className="text-right">Total</span><span>Payment</span><span>Status</span><span>Actions</span>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {orders.map((order) => {
+              const next = NEXT_STATUS[order.status];
+              const canComplete = user?.role !== 'kitchen' || ['accepted', 'preparing', 'ready'].includes(next);
+              const accent = order.status === 'pending' ? 'border-l-amber-500' : next ? 'border-l-blue-600' : 'border-l-transparent';
+              return (
+                <li key={order._id} className={`border-l-4 ${accent} px-4 py-3 grid grid-cols-2 gap-x-4 gap-y-2 items-start ${XL_COLS}`}>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900 break-words">{order.orderNumber}</p>
+                    <p className="text-xs text-slate-500">{formatDateTime(order.createdAt)}</p>
                   </div>
-
-                  {order.customerName && (
-                    <p className="text-xs text-slate-300 mt-2">
-                      Customer: <strong className="text-white">{order.customerName}</strong>
+                  <div className="min-w-0 text-right xl:text-left">
+                    <p className="text-sm font-semibold text-slate-900">{order.tableNumber ? `Table ${order.tableNumber}` : getOrderTypeLabel(order.orderType)}</p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {getOrderTypeLabel(order.orderType)}
+                      {order.customerName ? ` · ${order.customerName}` : ''}
                       {order.customerPhone ? ` (${order.customerPhone})` : ''}
+                      {order.rating ? ` · ${order.rating}★` : ''}
                     </p>
-                  )}
-
-                  <div className="mt-3 pt-2.5 border-t border-subtle space-y-1">
+                  </div>
+                  <div className="col-span-2 xl:col-span-1 min-w-0 text-sm text-slate-700">
                     {(order.items || []).map((item, idx) => (
-                      <div key={idx} className="flex justify-between text-xs text-slate-300">
-                        <span>
-                          <strong className="text-white">{item.quantity}x</strong> {item.name}
-                          {item.variantName ? ` (${item.variantName})` : ''}
-                        </span>
-                        <span className="shrink-0">{formatMoney(item.lineTotal, sym)}</span>
-                      </div>
+                      <p key={idx}>
+                        {item.quantity}× {item.name}
+                        {item.variantName ? ` (${item.variantName})` : ''}
+                      </p>
                     ))}
+                    {order.notes && <p className="mt-1 text-xs font-semibold text-amber-800">Note: {order.notes}</p>}
                   </div>
-
-                  {order.notes && (
-                    <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 mt-2">
-                      Note: {order.notes}
-                    </p>
-                  )}
-                </div>
-
-                <div className="pt-3 border-t border-subtle space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <StatusBadge
-                      status={order.paymentStatus}
-                      label={`${order.paymentMethod} • ${order.paymentStatus}`}
-                    />
-                    <span className="text-lg font-extrabold text-brand-cyan">{formatMoney(order.grandTotal, sym)}</span>
+                  <p className="text-base xl:text-sm font-semibold text-slate-900 tabular-nums xl:text-right">{formatMoney(order.grandTotal, sym)}</p>
+                  <div className="text-right xl:text-left">
+                    <StatusBadge status={order.paymentStatus} />
+                    {order.paymentMethod !== 'pending' && <p className="text-xs text-slate-500 uppercase mt-0.5">{order.paymentMethod}</p>}
                   </div>
-
-                  <div className="flex flex-wrap gap-2">
+                  <div className="col-span-2 xl:col-span-1"><StatusBadge status={order.status} /></div>
+                  <div className="col-span-2 xl:col-span-1 flex flex-wrap gap-1.5">
                     {next && canComplete && (
-                      <button
-                        type="button"
-                        disabled={busyId === order._id}
-                        onClick={() => updateStatus(order._id, next)}
-                        className="sd-btn-primary !py-1.5 !px-3 !text-xs flex-1 capitalize"
-                      >
+                      <button type="button" disabled={busyId === order._id} onClick={() => updateStatus(order._id, next)} className="sd-btn-primary !py-1.5 !px-3 !text-xs">
                         Mark {next}
                       </button>
                     )}
                     {order.paymentStatus !== 'paid' && order.status !== 'cancelled' && user?.role !== 'kitchen' && (
-                      <button
-                        type="button"
-                        onClick={() => setPayingOrder(order)}
-                        className="sd-btn-secondary !py-1.5 !px-3 !text-xs"
-                      >
+                      <button type="button" onClick={() => setPayingOrder(order)} className="sd-btn-secondary !py-1.5 !px-3 !text-xs">
                         <CreditCard className="w-3.5 h-3.5" /> Pay
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setReceiptOrder(order)}
-                      className="sd-btn-secondary !py-1.5 !px-2.5 !text-xs"
-                      title="View / Print Receipt"
-                    >
+                    <button type="button" onClick={() => setReceiptOrder(order)} className="sd-btn-secondary !py-1.5 !px-2.5 !text-xs" title="View / Print Receipt" aria-label="View receipt">
                       <Receipt className="w-3.5 h-3.5" />
                     </button>
                     {['pending', 'accepted'].includes(order.status) && user?.role !== 'kitchen' && (
-                      <button
-                        type="button"
-                        disabled={busyId === order._id}
-                        onClick={() => updateStatus(order._id, 'cancelled')}
-                        className="sd-btn-danger !py-1.5 !px-2.5 !text-xs"
-                      >
+                      <button type="button" disabled={busyId === order._id} onClick={() => updateStatus(order._id, 'cancelled')} className="sd-btn-danger !py-1.5 !px-2.5 !text-xs">
                         Cancel
                       </button>
                     )}
                   </div>
-                </div>
-              </div>
-            );
-          })}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
 
@@ -276,8 +252,8 @@ function OrdersPage() {
                   onClick={() => setPaymentMethod(m)}
                   className={`py-2.5 rounded-xl border text-xs font-bold uppercase transition ${
                     paymentMethod === m
-                      ? 'bg-brand-blue/20 border-brand-electric text-white'
-                      : 'bg-navy-900 border-subtle text-slate-400'
+                      ? 'bg-blue-50 border-blue-600 text-blue-700'
+                      : 'bg-white border-slate-200 text-slate-600'
                   }`}
                 >
                   {m}

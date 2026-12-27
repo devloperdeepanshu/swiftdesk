@@ -142,7 +142,7 @@ function OnboardingPage() {
       <div className="sd-light min-h-screen flex items-center justify-center px-4">
         <div className="sd-card p-8 max-w-md text-center space-y-4">
           <PartyPopper className="w-14 h-14 mx-auto text-orange-500" />
-          <h1 className="text-2xl font-extrabold text-slate-900">
+          <h1 className="text-2xl font-semibold text-slate-900">
             {done
               ? 'Your dashboard is ready!'
               : paid
@@ -173,11 +173,11 @@ function OnboardingPage() {
         </div>
 
         <div className="mb-5">
-          <p className="text-xs font-extrabold text-slate-500 mb-2">
+          <p className="text-xs font-semibold text-slate-500 mb-2">
             Step {step} of {LAST}: {STEPS[step - 1]}
           </p>
-          <div className="h-2 rounded-full bg-orange-100">
-            <div className="h-2 rounded-full bg-orange-500 transition-all" style={{ width: `${(step / LAST) * 100}%` }} />
+          <div className="h-2 rounded-full bg-slate-50">
+            <div className="h-2 rounded-full bg-slate-500 transition-all" style={{ width: `${(step / LAST) * 100}%` }} />
           </div>
         </div>
 
@@ -185,7 +185,7 @@ function OnboardingPage() {
           {step === 1 && (
             <>
               <div>
-                <h1 className="text-2xl font-extrabold text-white">Tell us about your business</h1>
+                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Tell us about your business</h1>
                 <p className="text-sm text-slate-400 mt-1">This appears on your bills and customer QR menu.</p>
               </div>
               <div className="flex items-center gap-4">
@@ -233,7 +233,7 @@ function OnboardingPage() {
 
           {step === 2 && (
             <>
-              <h1 className="text-2xl font-extrabold text-slate-900">How should your QR menu look?</h1>
+              <h1 className="text-2xl font-semibold text-slate-900">How should your QR menu look?</h1>
               <div className="grid grid-cols-2 gap-2">
                 {[
                   ['auto', 'Auto'],
@@ -245,7 +245,7 @@ function OnboardingPage() {
                     key={value}
                     type="button"
                     onClick={() => setForm({ ...form, menuTheme: { ...form.menuTheme, style: value } })}
-                    className={`py-4 rounded-2xl border-2 text-sm font-extrabold ${form.menuTheme.style === value ? 'border-orange-500 bg-orange-50 text-orange-700' : 'border-slate-200 text-slate-600'}`}
+                    className={`py-4 rounded-2xl border-2 text-sm font-semibold ${form.menuTheme.style === value ? 'border-orange-500 bg-slate-50 text-orange-700' : 'border-slate-200 text-slate-600'}`}
                   >
                     {label}
                   </button>
@@ -264,14 +264,14 @@ function OnboardingPage() {
 
           {step === 3 && (
             <>
-              <h1 className="text-2xl font-extrabold text-slate-900">Add your menu</h1>
+              <h1 className="text-2xl font-semibold text-slate-900">Add your menu</h1>
               <QuickMenu categories={categories} items={items} reload={loadMenu} />
             </>
           )}
 
           {step === 4 && (
             <>
-              <h1 className="text-2xl font-extrabold text-slate-900">Any offers? (optional)</h1>
+              <h1 className="text-2xl font-semibold text-slate-900">Any offers? (optional)</h1>
               <OffersEditor offers={form.offers} onChange={(offers) => setForm({ ...form, offers })} />
             </>
           )}
@@ -279,7 +279,7 @@ function OnboardingPage() {
           {step === 5 && (
             <>
               <div>
-                <h1 className="text-2xl font-extrabold text-white">Currency, tax & billing</h1>
+                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Currency, tax & billing</h1>
                 <p className="text-sm text-slate-400 mt-1">Configure how SwiftDesk calculates taxes and formats receipts.</p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -350,7 +350,7 @@ function OnboardingPage() {
           {step === 6 && (
             <>
               <div>
-                <h1 className="text-2xl font-extrabold text-white">Opening hours & tables</h1>
+                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Opening hours & tables</h1>
                 <p className="text-sm text-slate-400 mt-1">We will automatically generate tables and unique QR codes for you.</p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -390,7 +390,7 @@ function OnboardingPage() {
 
           {step === 7 && (
             <>
-              <h1 className="text-2xl font-extrabold text-slate-900">Add your staff (optional)</h1>
+              <h1 className="text-2xl font-semibold text-slate-900">Add your staff (optional)</h1>
               <QuickStaff staff={staff} reload={loadStaff} />
             </>
           )}

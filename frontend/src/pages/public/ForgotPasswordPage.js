@@ -26,15 +26,15 @@ function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-navy-950">
+    <div className="min-h-screen flex items-center justify-center p-4 sd-light">
       <div className="w-full max-w-md">
         <div className="flex justify-center mb-6">
           <Link to="/">
-            <SwiftDeskLogo size="md" />
+            <SwiftDeskLogo size="md" theme="light" />
           </Link>
         </div>
         <div className="sd-card p-6 sm:p-8">
-          <h1 className="text-xl font-bold text-white">Forgot password</h1>
+          <h1 className="text-xl font-bold text-slate-900">Forgot password</h1>
           <p className="text-sm text-slate-400 mt-1">Enter your account email to generate a reset link.</p>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
@@ -63,7 +63,7 @@ function ForgotPasswordPage() {
               {result.devResetUrl && (
                 <div>
                   <p className="text-slate-400 mb-1">Development reset link:</p>
-                  <a href={result.devResetUrl} className="text-brand-cyan underline break-all">
+                  <a href={result.devResetUrl} className="text-blue-600 underline break-all">
                     {result.devResetUrl}
                   </a>
                 </div>
@@ -71,7 +71,7 @@ function ForgotPasswordPage() {
             </div>
           )}
 
-          <Link to="/login" className="mt-6 inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white">
+          <Link to="/login" className="mt-6 inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-900">
             <ArrowLeft className="w-3.5 h-3.5" /> Back to Login
           </Link>
         </div>

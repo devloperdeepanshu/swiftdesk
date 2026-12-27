@@ -68,7 +68,7 @@ function NotificationsPage() {
     <div className="space-y-5 max-w-3xl">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-white">Notifications</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Notifications</h1>
           <p className="text-sm text-slate-400">Real-time order, payment, and account alerts.</p>
         </div>
         {items.length > 0 && (

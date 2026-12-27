@@ -13,4 +13,6 @@ router.post('/onboarding', requireRoles('owner'), controller.completeOnboarding)
 router.get('/activity', requireRoles('owner', 'manager'), controller.listActivity);
 router.put('/settings', requireRoles('owner', 'manager'), controller.updateSettings);
 
+router.put('/location', requireRoles('owner', 'manager'), controller.updateGeoFence);
+
 module.exports = router;

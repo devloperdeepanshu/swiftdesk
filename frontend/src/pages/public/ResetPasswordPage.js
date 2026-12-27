@@ -33,15 +33,15 @@ function ResetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-navy-950">
+    <div className="min-h-screen flex items-center justify-center p-4 sd-light">
       <div className="w-full max-w-md">
         <div className="flex justify-center mb-6">
           <Link to="/">
-            <SwiftDeskLogo size="md" />
+            <SwiftDeskLogo size="md" theme="light" />
           </Link>
         </div>
         <div className="sd-card p-6 sm:p-8">
-          <h1 className="text-xl font-bold text-white">Reset password</h1>
+          <h1 className="text-xl font-bold text-slate-900">Reset password</h1>
           <p className="text-sm text-slate-400 mt-1">Choose a strong new password for your account.</p>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">

@@ -78,7 +78,7 @@ function SettingsPage() {
   return (
     <div className="space-y-5 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-extrabold text-white">Restaurant Settings</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Restaurant Settings</h1>
         <p className="text-sm text-slate-400">Update business info, tax configuration, opening hours, and receipt layout.</p>
       </div>
 

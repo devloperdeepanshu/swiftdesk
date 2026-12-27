@@ -23,7 +23,7 @@ function ReceiptModal({ open, onClose, order, restaurant }) {
         className="bg-white text-slate-900 rounded-xl p-5 font-mono text-xs leading-relaxed shadow-inner"
       >
         <div className="text-center border-b border-dashed border-slate-400 pb-3 mb-3">
-          <h4 className="font-extrabold text-base tracking-tight">{restaurant?.name || 'SwiftDesk Restaurant'}</h4>
+          <h4 className="font-semibold text-base tracking-tight">{restaurant?.name || 'SwiftDesk Restaurant'}</h4>
           {restaurant?.address && <p className="text-[11px] text-slate-600 mt-0.5">{restaurant.address}</p>}
           {restaurant?.phone && <p className="text-[11px] text-slate-600">Tel: {restaurant.phone}</p>}
           {restaurant?.billingPreferences?.showGstOnReceipt && restaurant?.gstNumber && (
@@ -109,7 +109,7 @@ function ReceiptModal({ open, onClose, order, restaurant }) {
               <span>{formatMoney(order.roundOff, sym)}</span>
             </div>
           )}
-          <div className="flex justify-between font-extrabold text-sm border-t border-slate-900 pt-1.5 mt-1.5">
+          <div className="flex justify-between font-semibold text-sm border-t border-slate-900 pt-1.5 mt-1.5">
             <span>TOTAL</span>
             <span>{formatMoney(order.grandTotal, sym)}</span>
           </div>

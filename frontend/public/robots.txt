@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /app/
+Disallow: /super-admin
+Disallow: /m/
+Disallow: /track/
+Disallow: /reset-password
+
+Sitemap: https://swiftdesk-oxa9.onrender.com/sitemap.xml

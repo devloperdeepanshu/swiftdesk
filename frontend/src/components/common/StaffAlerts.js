@@ -173,7 +173,7 @@ function StaffAlerts() {
           <div key={a.key} className="flex items-start gap-2 p-3 rounded-2xl bg-white border-2 border-amber-400 shadow-xl text-slate-800">
             <BellRing className="w-5 h-5 text-amber-600 shrink-0 animate-bounce" />
             <button type="button" onClick={() => navigate(a.kind === 'order' ? '/app/kds' : '/app/tables')} className="flex-1 text-left min-w-0">
-              <p className="text-sm font-extrabold">{a.title}</p>
+              <p className="text-sm font-semibold">{a.title}</p>
               <p className="text-xs text-slate-500 truncate">{a.detail}</p>
             </button>
             <button type="button" aria-label="Dismiss" onClick={() => {
@@ -185,7 +185,7 @@ function StaffAlerts() {
           </div>
         ))}
       </div>
-      <button type="button" onClick={toggleSound} className="px-3 py-2 rounded-full bg-white border border-orange-200 shadow text-xs font-bold text-slate-700 inline-flex items-center gap-1.5">
+      <button type="button" onClick={toggleSound} className="px-3 py-2 rounded-full bg-white border border-slate-200 shadow text-xs font-bold text-slate-700 inline-flex items-center gap-1.5">
         {mode !== 'off' ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
         {MODE_LABELS[mode]}
       </button>
