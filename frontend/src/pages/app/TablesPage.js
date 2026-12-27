@@ -119,7 +119,7 @@ function TablesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Tables & QR Ordering</h1>
-          <p className="text-sm text-slate-400">Monitor occupied tables and share table-specific QR menu codes.</p>
+          <p className="text-sm text-slate-500">Monitor occupied tables and share table-specific QR menu codes.</p>
         </div>
         <div className="flex items-center gap-2">
           {masterQrUrl && (
@@ -154,7 +154,7 @@ function TablesPage() {
       </div>
 
       {/* Status Legend */}
-      <div className="flex flex-wrap gap-3 text-xs text-slate-300">
+      <div className="flex flex-wrap gap-3 text-xs font-medium text-slate-600">
         <span className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" /> Available (
           {tables.filter((t) => t.status === 'available').length})
@@ -205,13 +205,13 @@ function TablesPage() {
                   </div>
 
                   {tbl.activeOrder && (
-                    <div className="mt-3 p-2.5 rounded-xl bg-navy-900 border border-subtle text-xs space-y-1">
-                      <div className="flex justify-between font-bold text-white">
+                    <div className="mt-3 p-2.5 rounded-xl bg-white border border-amber-200 text-xs space-y-1">
+                      <div className="flex justify-between font-bold text-slate-900">
                         <span>{tbl.activeOrder.orderNumber}</span>
-                        <span className="text-brand-cyan">{formatMoney(tbl.activeOrder.grandTotal, sym)}</span>
+                        <span className="text-emerald-700 tabular-nums">{formatMoney(tbl.activeOrder.grandTotal, sym)}</span>
                       </div>
-                      <p className="text-[11px] text-slate-400 capitalize">
-                        Status: {tbl.activeOrder.status} · {tbl.activeOrder.paymentStatus}
+                      <p className="text-[11px] text-slate-600 capitalize">
+                        Status: {tbl.activeOrder.status} · <strong className={tbl.activeOrder.paymentStatus === 'paid' ? 'text-emerald-700' : 'text-rose-600'}>{tbl.activeOrder.paymentStatus}</strong>
                       </p>
                     </div>
                   )}
@@ -233,13 +233,22 @@ function TablesPage() {
                       <QrCode className="w-3.5 h-3.5" /> QR Code
                     </button>
                     {tbl.status === 'occupied' ? (
-                      <button
-                        type="button"
-                        onClick={() => handleCloseTable(tbl)}
-                        className="sd-btn-primary !py-1.5 !px-2 !text-xs"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Close
-                      </button>
+                      tbl.activeOrder?.paymentStatus === 'unpaid' ? (
+                        <Link
+                          to="/app/orders?tab=cashier"
+                          className="sd-btn-primary !py-1.5 !px-2 !text-xs !bg-emerald-600 hover:!bg-emerald-700"
+                        >
+                          Collect {formatMoney(tbl.activeOrder.grandTotal, sym)}
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleCloseTable(tbl)}
+                          className="sd-btn-primary !py-1.5 !px-2 !text-xs"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Close
+                        </button>
+                      )
                     ) : (
                       <Link
                         to={`/app/pos?tableId=${tbl._id}`}

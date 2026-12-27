@@ -27,6 +27,9 @@ async function listOrders(req, res, next) {
     if (req.query.status && req.query.status !== 'all') {
       if (req.query.status === 'active') {
         query.status = { $in: ['pending', 'accepted', 'preparing', 'ready'] };
+      } else if (req.query.status === 'unpaid') {
+        query.paymentStatus = 'unpaid';
+        query.status = { $ne: 'cancelled' };
       } else if (req.query.status.includes(',')) {
         query.status = { $in: req.query.status.split(',').map((s) => s.trim()) };
       } else {
@@ -63,14 +66,38 @@ async function listOrders(req, res, next) {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || '30', 10)));
     const skip = (page - 1) * limit;
 
-    const [orders, total] = await Promise.all([
+    const [orders, total, liveCount, unpaidAgg] = await Promise.all([
       Order.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
       Order.countDocuments(query),
+      Order.countDocuments({
+        restaurantId: req.restaurantId,
+        status: { $in: ['pending', 'accepted', 'preparing', 'ready'] },
+      }),
+      Order.aggregate([
+        {
+          $match: {
+            restaurantId: req.restaurantId,
+            paymentStatus: 'unpaid',
+            status: { $ne: 'cancelled' },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            count: { $sum: 1 },
+            total: { $sum: '$grandTotal' },
+          },
+        },
+      ]),
     ]);
+
+    const unpaidCount = unpaidAgg[0]?.count || 0;
+    const unpaidTotal = Math.round((unpaidAgg[0]?.total || 0) * 100) / 100;
 
     return res.json({
       success: true,
       data: orders,
+      counts: { liveCount, unpaidCount, unpaidTotal },
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 },
     });
   } catch (err) {
@@ -301,19 +328,21 @@ async function updateOrderStatus(req, res, next) {
       ipAddress: req.ip,
     });
 
-    // Release table when order is completed or cancelled
-    if ((nextStatus === 'completed' || nextStatus === 'cancelled') && order.tableId) {
+    // Release table ONLY when cancelled, or completed AND already paid (keep unpaid tables occupied for the cashier)
+    if ((nextStatus === 'cancelled' || (nextStatus === 'completed' && order.paymentStatus === 'paid')) && order.tableId) {
       const table = await Table.findOne({ _id: order.tableId, restaurantId: req.restaurantId });
       if (table && String(table.activeOrderId) === String(order._id)) {
-        // Check if any other active order still occupies this table
-        const otherActive = await Order.findOne({
+        const otherHolding = await Order.findOne({
           restaurantId: req.restaurantId,
           tableId: table._id,
           _id: { $ne: order._id },
-          status: { $in: ['pending', 'accepted', 'preparing', 'ready'] },
+          $or: [
+            { status: { $in: ['pending', 'accepted', 'preparing', 'ready'] } },
+            { status: 'completed', paymentStatus: 'unpaid' },
+          ],
         }).select('_id');
-        if (otherActive) {
-          table.activeOrderId = otherActive._id;
+        if (otherHolding) {
+          table.activeOrderId = otherHolding._id;
           table.status = 'occupied';
         } else {
           table.activeOrderId = null;
@@ -409,14 +438,17 @@ async function recordOrderPayment(req, res, next) {
     if (order.status === 'completed' && order.tableId) {
       const table = await Table.findOne({ _id: order.tableId, restaurantId: req.restaurantId });
       if (table && String(table.activeOrderId) === String(order._id)) {
-        const other = await Order.findOne({
+        const otherHolding = await Order.findOne({
           restaurantId: req.restaurantId,
           tableId: table._id,
           _id: { $ne: order._id },
-          status: { $in: ['pending', 'accepted', 'preparing', 'ready'] },
+          $or: [
+            { status: { $in: ['pending', 'accepted', 'preparing', 'ready'] } },
+            { status: 'completed', paymentStatus: 'unpaid' },
+          ],
         }).select('_id');
-        table.activeOrderId = other ? other._id : null;
-        table.status = other ? 'occupied' : 'available';
+        table.activeOrderId = otherHolding ? otherHolding._id : null;
+        table.status = otherHolding ? 'occupied' : 'available';
         await table.save();
         emitToRestaurant(req.restaurantId, 'table:updated', table);
       }

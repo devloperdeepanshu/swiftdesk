@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import api, { resolveAssetUrl } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useSocket } from '../../context/SocketContext';
 import { useToast } from '../../context/ToastContext';
 import Modal from '../../components/common/Modal';
 import EmptyState from '../../components/common/EmptyState';
@@ -27,6 +28,7 @@ import { sizeOptions } from '../../utils/sizes';
 
 function PosPage() {
   const { restaurant } = useAuth();
+  const { socket } = useSocket();
   const toast = useToast();
   const [searchParams] = useSearchParams();
   const sym = restaurant?.currencySymbol || '₹';
@@ -57,6 +59,9 @@ function PosPage() {
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [sizeFor, setSizeFor] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
+  const [unpaidOrders, setUnpaidOrders] = useState([]);
+  const [quickPayOrder, setQuickPayOrder] = useState(null);
+  const [quickPayBusy, setQuickPayBusy] = useState('');
   const searchRef = useRef(null);
   const lastAdd = useRef({});
   const checkoutLock = useRef(false);
@@ -664,10 +669,81 @@ function PosPage() {
     </div>
   );
 
+  const loadUnpaidOrders = useCallback(async () => {
+    try {
+      const res = await api.get('/orders?status=unpaid&limit=20');
+      setUnpaidOrders(res.data.data || []);
+    } catch (e) {
+      // keep POS usable even if unpaid strip fails
+    }
+  }, []);
+
+  useEffect(() => {
+    loadUnpaidOrders();
+  }, [loadUnpaidOrders]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    socket.on('order:new', loadUnpaidOrders);
+    socket.on('order:updated', loadUnpaidOrders);
+    socket.on('joined:restaurant', loadUnpaidOrders);
+    return () => {
+      socket.off('order:new', loadUnpaidOrders);
+      socket.off('order:updated', loadUnpaidOrders);
+      socket.off('joined:restaurant', loadUnpaidOrders);
+    };
+  }, [socket, loadUnpaidOrders]);
+
+  async function handleQuickPay(method) {
+    if (!quickPayOrder || quickPayBusy) return;
+    setQuickPayBusy(method);
+    try {
+      const res = await api.post(`/orders/${quickPayOrder._id}/payment`, {
+        paymentMethod: method,
+        completeOrder: ['ready', 'completed'].includes(quickPayOrder.status),
+      });
+      const updated = res.data.data.order;
+      setQuickPayOrder(null);
+      setReceiptOrder(updated);
+      toast.success(`${formatMoney(updated.grandTotal, sym)} collected via ${method.toUpperCase()}!`);
+      loadUnpaidOrders();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Payment failed.');
+    } finally {
+      setQuickPayBusy('');
+    }
+  }
+
   return (
     <div className="flex flex-col lg:flex-row gap-4 lg:h-[calc(100vh-7rem)]">
       {/* Fast One-Touch Menu Grid */}
       <div className="flex-1 flex flex-col min-w-0">
+        {unpaidOrders.length > 0 && (
+          <div className="mb-3 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-2 overflow-x-auto shrink-0">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900 whitespace-nowrap shrink-0">
+              <Wallet className="w-3.5 h-3.5 text-amber-600" />
+              To Pay ({unpaidOrders.length}):
+            </span>
+            {unpaidOrders.slice(0, 6).map((ord) => (
+              <button
+                key={ord._id}
+                type="button"
+                onClick={() => setQuickPayOrder(ord)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:border-emerald-500 hover:bg-emerald-50 text-xs font-bold text-slate-900 whitespace-nowrap transition shrink-0"
+              >
+                <span>{ord.tableNumber ? `Table ${ord.tableNumber}` : 'Takeaway'}</span>
+                <span className="text-emerald-700 tabular-nums">{formatMoney(ord.grandTotal, sym)}</span>
+              </button>
+            ))}
+            <Link
+              to="/app/orders?tab=cashier"
+              className="ml-auto text-xs font-bold text-blue-700 hover:underline whitespace-nowrap shrink-0 pl-2"
+            >
+              Open Cashier →
+            </Link>
+          </div>
+        )}
+
         <div className="flex flex-col sm:flex-row gap-2.5 mb-3">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -889,6 +965,49 @@ function PosPage() {
               );
             })}
         </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(quickPayOrder)}
+        onClose={() => setQuickPayOrder(null)}
+        title={quickPayOrder ? `Collect • ${quickPayOrder.tableNumber ? `Table ${quickPayOrder.tableNumber}` : 'Takeaway'}` : ''}
+        subtitle={quickPayOrder ? `${quickPayOrder.orderNumber} — ${formatMoney(quickPayOrder.grandTotal, sym)}` : ''}
+        size="sm"
+      >
+        {quickPayOrder && (
+          <div className="space-y-4">
+            <ul className="max-h-40 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200 px-3">
+              {(quickPayOrder.items || []).map((it, idx) => (
+                <li key={idx} className="py-2 flex justify-between text-xs text-slate-700">
+                  <span><strong>{it.quantity}×</strong> {it.name}</span>
+                  <span className="font-semibold tabular-nums">{formatMoney(it.lineTotal, sym)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                { id: 'cash', label: 'Cash', icon: Banknote, cls: 'bg-emerald-50 hover:bg-emerald-600 border-emerald-200 text-emerald-800 hover:text-white' },
+                { id: 'upi', label: 'UPI', icon: Smartphone, cls: 'bg-blue-50 hover:bg-blue-600 border-blue-200 text-blue-800 hover:text-white' },
+                { id: 'card', label: 'Card', icon: CreditCard, cls: 'bg-violet-50 hover:bg-violet-600 border-violet-200 text-violet-800 hover:text-white' },
+                { id: 'other', label: 'Other', icon: Wallet, cls: 'bg-slate-50 hover:bg-slate-800 border-slate-200 text-slate-700 hover:text-white' },
+              ].map((m) => {
+                const MIcon = m.icon;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={Boolean(quickPayBusy)}
+                    onClick={() => handleQuickPay(m.id)}
+                    className={`flex items-center justify-center gap-2 py-3.5 rounded-xl border-2 text-sm font-bold transition disabled:opacity-50 ${m.cls}`}
+                  >
+                    <MIcon className="w-4 h-4" />
+                    {quickPayBusy === m.id ? 'Saving...' : m.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </Modal>
 
       <ReceiptModal

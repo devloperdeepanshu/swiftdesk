@@ -1,9 +1,9 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, CreditCard, ShoppingBag, UtensilsCrossed, Grid3X3, ChefHat, Users,
-  BarChart3, Crown, Bell, Settings, Smartphone, History, X,
+  BarChart3, Crown, Bell, Settings, Smartphone, History, Wallet, X,
 } from 'lucide-react';
 import SwiftDeskLogo from '../brand/SwiftDeskLogo';
 import { useAuth } from '../../context/AuthContext';
@@ -17,7 +17,8 @@ const SECTIONS = [
     title: 'Daily operations',
     items: [
       { to: '/app/dashboard', label: 'Overview', icon: LayoutDashboard, roles: FRONT },
-      { to: '/app/orders', label: 'Orders', icon: ShoppingBag, roles: STAFF },
+      { to: '/app/orders', label: 'Live Orders', icon: ShoppingBag, roles: STAFF },
+      { to: '/app/orders?tab=cashier', label: 'Cashier / To Pay', icon: Wallet, roles: FRONT },
       { to: '/app/pos', label: 'POS / Billing', icon: CreditCard, roles: FRONT },
       { to: '/app/kds', label: 'Kitchen Display', icon: ChefHat, roles: STAFF, module: 'kds' },
       { to: '/app/tables', label: 'Tables & QR Ordering', icon: Grid3X3, roles: FRONT },
@@ -45,7 +46,21 @@ const SECTIONS = [
 
 function Sidebar({ open, onClose }) {
   const { user, restaurant, subscription } = useAuth();
+  const location = useLocation();
   const role = user?.role || 'cashier';
+
+  const isNavItemActive = (to, defaultActive) => {
+    const [targetPath, targetSearch] = to.split('?');
+    if (location.pathname !== targetPath) return false;
+    if (targetPath === '/app/orders') {
+      const tab = new URLSearchParams(location.search).get('tab');
+      if (targetSearch === 'tab=cashier') {
+        return tab === 'cashier' || (!tab && role === 'cashier');
+      }
+      return tab === 'live' || (!tab && role !== 'cashier');
+    }
+    return defaultActive;
+  };
 
   const canSee = (item) => {
     if (!item.roles.includes(role)) return false;
@@ -77,7 +92,7 @@ function Sidebar({ open, onClose }) {
                     onClick={onClose}
                     className={({ isActive }) =>
                       `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
-                        isActive ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900'
+                        isNavItemActive(to, isActive) ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900'
                       }`
                     }
                   >

@@ -139,7 +139,10 @@ async function closeTable(req, res, next) {
     const activeOrders = await Order.find({
       restaurantId: req.restaurantId,
       tableId: table._id,
-      status: { $in: ['pending', 'accepted', 'preparing', 'ready'] },
+      $or: [
+        { status: { $in: ['pending', 'accepted', 'preparing', 'ready'] } },
+        { status: 'completed', paymentStatus: 'unpaid' },
+      ],
     });
 
     const unpaid = activeOrders.filter((o) => o.paymentStatus !== 'paid');
@@ -153,14 +156,16 @@ async function closeTable(req, res, next) {
     }
 
     for (const order of activeOrders) {
-      order.status = 'completed';
-      order.statusHistory.push({ status: 'completed', changedAt: new Date(), changedByName: req.user.name });
-      await order.save();
-      emitToRestaurant(req.restaurantId, 'order:updated', order);
-      emitOrderTrackingUpdate(order.trackingToken, {
-        status: order.status,
-        statusHistory: order.statusHistory,
-      });
+      if (order.status !== 'completed') {
+        order.status = 'completed';
+        order.statusHistory.push({ status: 'completed', changedAt: new Date(), changedByName: req.user.name });
+        await order.save();
+        emitToRestaurant(req.restaurantId, 'order:updated', order);
+        emitOrderTrackingUpdate(order.trackingToken, {
+          status: order.status,
+          statusHistory: order.statusHistory,
+        });
+      }
     }
 
     table.status = 'available';

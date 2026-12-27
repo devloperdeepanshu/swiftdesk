@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Search,
   Receipt,
@@ -16,6 +16,9 @@ import {
   Globe,
   History,
   Sparkles,
+  Wallet,
+  Banknote,
+  Smartphone,
 } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -26,8 +29,6 @@ import EmptyState from '../../components/common/EmptyState';
 import Modal from '../../components/common/Modal';
 import ReceiptModal from '../../components/pos/ReceiptModal';
 import { formatDateTime, formatMoney, formatTimeAgo, getOrderTypeLabel } from '../../utils/format';
-
-const ACTIVE_STATUSES = ['pending', 'accepted', 'preparing', 'ready'];
 
 const NEXT_ACTION = {
   pending: {
@@ -50,7 +51,7 @@ const NEXT_ACTION = {
   },
   ready: {
     status: 'completed',
-    label: 'Complete Order',
+    label: 'Serve & Complete',
     icon: CheckCircle2,
     btnClass: 'bg-slate-900 hover:bg-slate-800 text-white sd-keep-white',
   },
@@ -70,6 +71,12 @@ const HISTORY_FILTERS = [
   { id: 'cancelled', label: 'Cancelled' },
 ];
 
+const PAY_METHODS = [
+  { id: 'cash', label: 'Cash', icon: Banknote, cls: 'bg-emerald-50 hover:bg-emerald-600 border-emerald-200 hover:border-emerald-600 text-emerald-800 hover:text-white' },
+  { id: 'upi', label: 'UPI', icon: Smartphone, cls: 'bg-blue-50 hover:bg-blue-600 border-blue-200 hover:border-blue-600 text-blue-800 hover:text-white' },
+  { id: 'card', label: 'Card', icon: CreditCard, cls: 'bg-violet-50 hover:bg-violet-600 border-violet-200 hover:border-violet-600 text-violet-800 hover:text-white' },
+];
+
 const COLS = 'grid-cols-[1.15fr_1fr_1.6fr_.75fr_.8fr_.75fr_.9fr] gap-x-4';
 const XL_COLS = 'xl:grid-cols-[1.15fr_1fr_1.6fr_.75fr_.8fr_.75fr_.9fr]';
 
@@ -83,19 +90,54 @@ function getSourceMeta(order) {
   return { label: 'Counter', icon: Monitor, cls: 'bg-slate-100 text-slate-700 border-slate-200' };
 }
 
+function getCashierStage(order) {
+  if (order.status === 'completed') {
+    return { label: 'Served · Collect Bill', rank: 0, cls: 'bg-emerald-100 text-emerald-800 border-emerald-300', bar: 'border-t-emerald-600' };
+  }
+  if (order.status === 'ready') {
+    return { label: 'Food Ready', rank: 1, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', bar: 'border-t-emerald-500' };
+  }
+  if (order.status === 'preparing') {
+    return { label: 'Preparing', rank: 2, cls: 'bg-blue-50 text-blue-700 border-blue-200', bar: 'border-t-blue-500' };
+  }
+  if (order.status === 'accepted') {
+    return { label: 'Accepted', rank: 3, cls: 'bg-sky-50 text-sky-700 border-sky-200', bar: 'border-t-sky-500' };
+  }
+  return { label: 'New Order', rank: 4, cls: 'bg-amber-50 text-amber-800 border-amber-200', bar: 'border-t-amber-500' };
+}
+
+function statusParamForView(v) {
+  if (v === 'cashier') return 'unpaid';
+  if (v === 'history') return 'completed,cancelled';
+  return 'active';
+}
+
 function OrdersPage() {
   const { restaurant, user, subscription } = useAuth();
   const { socket } = useSocket();
   const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const sym = restaurant?.currencySymbol || '₹';
+
+  const canCollectPayment = user?.role !== 'kitchen';
+  const kdsEnabled = subscription?.modulesSnapshot?.kds !== false;
+
+  const resolveInitialView = () => {
+    const param = searchParams.get('tab');
+    if (param === 'cashier' && canCollectPayment) return 'cashier';
+    if (param === 'history') return 'history';
+    if (param === 'live') return 'live';
+    return user?.role === 'cashier' ? 'cashier' : 'live';
+  };
+
+  const [view, setView] = useState(resolveInitialView);
+  const [statusFilter, setStatusFilter] = useState(() => statusParamForView(resolveInitialView()));
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [search, setSearch] = useState('');
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState('live');
-  const [statusFilter, setStatusFilter] = useState('active');
-  const [typeFilter, setTypeFilter] = useState('all');
-  const [search, setSearch] = useState('');
-  const [liveCount, setLiveCount] = useState(0);
+  const [counts, setCounts] = useState({ liveCount: 0, unpaidCount: 0, unpaidTotal: 0 });
   const [, setTick] = useState(0);
 
   const [receiptOrder, setReceiptOrder] = useState(null);
@@ -103,22 +145,34 @@ function OrdersPage() {
   const [paymentMethod, setPaymentMethod] = useState('upi');
   const [completeOnPay, setCompleteOnPay] = useState(true);
   const [busyId, setBusyId] = useState('');
+  const [busyMethod, setBusyMethod] = useState('');
 
-  const kdsEnabled = subscription?.modulesSnapshot?.kds !== false;
+  // Keep view synced when user clicks Sidebar links (?tab=cashier vs /app/orders)
+  useEffect(() => {
+    const param = searchParams.get('tab');
+    if (param === 'cashier' && canCollectPayment && view !== 'cashier') {
+      setView('cashier');
+      setStatusFilter('unpaid');
+      setLoading(true);
+    } else if (param === 'history' && view !== 'history') {
+      setView('history');
+      setStatusFilter('completed,cancelled');
+      setLoading(true);
+    } else if (param === 'live' && view !== 'live') {
+      setView('live');
+      setStatusFilter('active');
+      setLoading(true);
+    } else if (!param && user?.role !== 'cashier' && view === 'cashier') {
+      setView('live');
+      setStatusFilter('active');
+      setLoading(true);
+    }
+  }, [searchParams, canCollectPayment, user?.role, view]);
 
-  // Keep elapsed timers fresh every 30s on live orders
+  // Keep elapsed timers fresh every 30s
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 30000);
     return () => clearInterval(id);
-  }, []);
-
-  const loadLiveCount = useCallback(async () => {
-    try {
-      const res = await api.get('/orders?status=active&limit=1');
-      setLiveCount(res.data.pagination?.total ?? (res.data.data?.length || 0));
-    } catch (e) {
-      // ignore badge fetch errors
-    }
   }, []);
 
   const loadOrders = useCallback(async () => {
@@ -129,10 +183,9 @@ function OrdersPage() {
       if (search.trim()) params.set('search', search.trim());
       params.set('limit', '80');
       const res = await api.get(`/orders?${params.toString()}`);
-      const list = res.data.data || [];
-      setOrders(list);
-      if (statusFilter === 'active' && typeFilter === 'all' && !search.trim()) {
-        setLiveCount(res.data.pagination?.total ?? list.length);
+      setOrders(res.data.data || []);
+      if (res.data.counts) {
+        setCounts(res.data.counts);
       }
     } catch (err) {
       toast.error('Failed to load orders.');
@@ -146,58 +199,27 @@ function OrdersPage() {
   }, [loadOrders]);
 
   useEffect(() => {
-    if (view !== 'live') {
-      loadLiveCount();
-    }
-  }, [view, loadLiveCount]);
-
-  useEffect(() => {
     if (!socket) return undefined;
-    const onNew = (order) => {
-      loadLiveCount();
-      // Completed counter bills belong only in Completed Bills, never cluttering Live Orders.
-      if (view === 'live' && !ACTIVE_STATUSES.includes(order?.status)) {
-        return;
-      }
-      loadOrders();
-    };
-    const onUpd = (updated) => {
-      loadLiveCount();
-      setOrders((prev) => {
-        const exists = prev.some((o) => o._id === updated._id);
-        const matchesView =
-          view === 'live'
-            ? statusFilter === 'active'
-              ? ACTIVE_STATUSES.includes(updated.status)
-              : updated.status === statusFilter
-            : statusFilter.split(',').includes(updated.status);
-        if (exists) {
-          return matchesView
-            ? prev.map((o) => (o._id === updated._id ? updated : o))
-            : prev.filter((o) => o._id !== updated._id);
-        }
-        return matchesView ? [updated, ...prev] : prev;
-      });
-    };
-    const onRejoin = () => {
-      loadOrders();
-      loadLiveCount();
-    };
+    const onNew = () => loadOrders();
+    const onUpd = () => loadOrders();
     socket.on('order:new', onNew);
     // Events missed while disconnected are recovered by reloading after every re-join.
-    socket.on('joined:restaurant', onRejoin);
+    socket.on('joined:restaurant', loadOrders);
     socket.on('order:updated', onUpd);
     return () => {
       socket.off('order:new', onNew);
-      socket.off('joined:restaurant', onRejoin);
+      socket.off('joined:restaurant', loadOrders);
       socket.off('order:updated', onUpd);
     };
-  }, [socket, loadOrders, loadLiveCount, view, statusFilter]);
+  }, [socket, loadOrders]);
 
   function switchView(nextView) {
     setView(nextView);
-    setStatusFilter(nextView === 'live' ? 'active' : 'completed,cancelled');
+    setStatusFilter(statusParamForView(nextView));
+    setSearch('');
+    setTypeFilter('all');
     setLoading(true);
+    setSearchParams(nextView === 'live' ? {} : { tab: nextView }, { replace: true });
   }
 
   async function updateStatus(orderId, status) {
@@ -205,27 +227,43 @@ function OrdersPage() {
     try {
       const res = await api.patch(`/orders/${orderId}/status`, { status });
       const updated = res.data.data;
-      setOrders((prev) => {
-        const matchesView =
-          view === 'live'
-            ? statusFilter === 'active'
-              ? ACTIVE_STATUSES.includes(updated.status)
-              : updated.status === statusFilter
-            : statusFilter.split(',').includes(updated.status);
-        return matchesView
-          ? prev.map((o) => (o._id === orderId ? updated : o))
-          : prev.filter((o) => o._id !== orderId);
-      });
-      loadLiveCount();
       toast.success(
         status === 'completed'
-          ? 'Order completed & moved to Completed Bills.'
+          ? updated.paymentStatus === 'paid'
+            ? 'Order completed & moved to Paid Bills.'
+            : 'Order served! Table stays open in Cashier / To Pay until paid.'
           : `Order marked ${status}.`
       );
+      loadOrders();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Status update failed.');
     } finally {
       setBusyId('');
+    }
+  }
+
+  // One-tap payment straight from the Cashier card (zero modal!)
+  async function handleQuickCollect(order, method) {
+    if (busyId) return;
+    setBusyId(order._id);
+    setBusyMethod(method);
+    const shouldComplete = ['ready', 'completed'].includes(order.status);
+    try {
+      const res = await api.post(`/orders/${order._id}/payment`, {
+        paymentMethod: method,
+        completeOrder: shouldComplete,
+      });
+      const updated = res.data.data.order;
+      setReceiptOrder(updated);
+      toast.success(
+        `${formatMoney(updated.grandTotal, sym)} collected via ${method.toUpperCase()}!`
+      );
+      loadOrders();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Payment failed.');
+    } finally {
+      setBusyId('');
+      setBusyMethod('');
     }
   }
 
@@ -239,21 +277,10 @@ function OrdersPage() {
         completeOrder: completeOnPay,
       });
       const updated = res.data.data.order;
-      setOrders((prev) => {
-        const matchesView =
-          view === 'live'
-            ? statusFilter === 'active'
-              ? ACTIVE_STATUSES.includes(updated.status)
-              : updated.status === statusFilter
-            : statusFilter.split(',').includes(updated.status);
-        return matchesView
-          ? prev.map((o) => (o._id === updated._id ? updated : o))
-          : prev.filter((o) => o._id !== updated._id);
-      });
-      loadLiveCount();
       setPayingOrder(null);
       setReceiptOrder(updated);
       toast.success('Payment recorded and bill finalized!');
+      loadOrders();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Payment failed.');
     } finally {
@@ -263,7 +290,6 @@ function OrdersPage() {
 
   const orderedList = useMemo(() => {
     if (view === 'live') {
-      // Pending/newest urgency first while keeping oldest waiting orders clear
       return [...orders].sort((a, b) => {
         const aPending = a.status === 'pending' ? 0 : 1;
         const bPending = b.status === 'pending' ? 0 : 1;
@@ -271,117 +297,180 @@ function OrdersPage() {
         return new Date(a.createdAt) - new Date(b.createdAt);
       });
     }
+    if (view === 'cashier') {
+      return [...orders].sort((a, b) => {
+        const rA = getCashierStage(a).rank;
+        const rB = getCashierStage(b).rank;
+        if (rA !== rB) return rA - rB;
+        return new Date(a.createdAt) - new Date(b.createdAt);
+      });
+    }
     return orders;
   }, [orders, view]);
 
-  const subTabs = view === 'live' ? LIVE_FILTERS : HISTORY_FILTERS;
+  const subTabs = view === 'live' ? LIVE_FILTERS : view === 'history' ? HISTORY_FILTERS : [];
 
   return (
     <div className="space-y-5">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-            {view === 'live' ? 'Live Orders' : 'Completed Bills'}
+            {view === 'cashier' ? 'Cashier / To Pay' : view === 'live' ? 'Live Orders' : 'Paid Bills'}
           </h1>
           <p className="text-sm text-slate-500">
-            {view === 'live'
+            {view === 'cashier'
+              ? 'Tap Cash, UPI, or Card to collect payment in one click and free the table.'
+              : view === 'live'
               ? 'Incoming QR, unpaid and kitchen-sent orders. Counter bills auto-complete cleanly.'
-              : 'Read-only history of completed POS counter bills and finished orders.'}
+              : 'Read-only history of paid POS counter bills and finished orders.'}
           </p>
         </div>
-        <div className="flex items-center gap-2 self-start">
+        <div className="flex items-center gap-2 self-start flex-wrap">
           {kdsEnabled && view === 'live' && (
             <Link to="/app/kds" className="sd-btn-secondary">
               <ChefHat className="w-4 h-4 text-blue-600" /> Kitchen Screen
             </Link>
           )}
-          <button type="button" onClick={() => { loadOrders(); loadLiveCount(); }} className="sd-btn-secondary">
+          {canCollectPayment && view === 'cashier' && (
+            <Link to="/app/pos" className="sd-btn-primary">
+              <CreditCard className="w-4 h-4" /> New POS Bill
+            </Link>
+          )}
+          <button type="button" onClick={loadOrders} className="sd-btn-secondary">
             <RefreshCw className="w-4 h-4" /> Refresh
           </button>
         </div>
       </div>
 
-      {/* Primary Split: Live Orders vs Completed Bills */}
-      <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 w-full sm:w-auto">
+      {/* Primary Tabs: Live Orders | Cashier / To Pay | Paid Bills */}
+      <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 w-full sm:w-auto overflow-x-auto">
         <button
           type="button"
           onClick={() => switchView('live')}
-          className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${
-            view === 'live'
-              ? 'bg-white text-blue-700 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
+          className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition ${
+            view === 'live' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Sparkles className="w-4 h-4" />
           Live Orders
           <span
             className={`min-w-[1.5rem] px-1.5 py-0.5 rounded-full text-xs font-bold tabular-nums ${
-              liveCount > 0
-                ? 'bg-amber-500 text-white sd-keep-white'
-                : 'bg-slate-200 text-slate-600'
+              counts.liveCount > 0 ? 'bg-amber-500 text-white sd-keep-white' : 'bg-slate-200 text-slate-600'
             }`}
           >
-            {liveCount}
+            {counts.liveCount}
           </span>
         </button>
+
+        {canCollectPayment && (
+          <button
+            type="button"
+            onClick={() => switchView('cashier')}
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition ${
+              view === 'cashier' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Wallet className="w-4 h-4" />
+            To Pay
+            <span
+              className={`min-w-[1.5rem] px-1.5 py-0.5 rounded-full text-xs font-bold tabular-nums ${
+                counts.unpaidCount > 0 ? 'bg-rose-600 text-white sd-keep-white' : 'bg-slate-200 text-slate-600'
+              }`}
+            >
+              {counts.unpaidCount}
+            </span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => switchView('history')}
-          className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${
-            view === 'history'
-              ? 'bg-white text-slate-900 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
+          className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition ${
+            view === 'history' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <History className="w-4 h-4" />
-          Completed Bills
+          Paid Bills
         </button>
       </div>
 
-      {/* Sub-status Filter + Search */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex gap-1 overflow-x-auto border-b border-slate-200 md:border-b-0">
-          {subTabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setStatusFilter(t.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition ${
-                statusFilter === t.id
-                  ? 'bg-blue-50 border-blue-200 text-blue-700'
-                  : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-2.5 flex-1 md:max-w-md">
-          <div className="relative flex-1">
+      {/* Cashier Live Summary Banner */}
+      {view === 'cashier' && (
+        <div className="sd-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-emerald-50/70 via-white to-blue-50/50 border-emerald-200">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 sd-keep-white">
+              <Wallet className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Total Pending to Collect</p>
+              <p className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+                {formatMoney(counts.unpaidTotal, sym)}
+                <span className="ml-2 text-sm font-medium text-slate-500">
+                  · {counts.unpaidCount} unpaid bill{counts.unpaidCount === 1 ? '' : 's'}
+                </span>
+              </p>
+            </div>
+          </div>
+          <div className="relative w-full sm:w-64">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               className="sd-input pl-9 !py-2 !text-sm"
-              placeholder="Search bill #, table, customer..."
+              placeholder="Find table #, guest, bill..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select
-            className="sd-input sm:w-36 !py-2 !text-sm"
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            aria-label="Order type"
-          >
-            <option value="all">All types</option>
-            <option value="dine_in">Dine-In</option>
-            <option value="takeaway">Takeaway</option>
-            <option value="qr">QR Order</option>
-            <option value="online">Online</option>
-          </select>
         </div>
-      </div>
+      )}
 
+      {/* Sub-status Filter + Search (Live & History) */}
+      {view !== 'cashier' && (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex gap-1 overflow-x-auto">
+            {subTabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setStatusFilter(t.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition ${
+                  statusFilter === t.id
+                    ? 'bg-blue-50 border-blue-200 text-blue-700'
+                    : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2.5 flex-1 md:max-w-md">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                className="sd-input pl-9 !py-2 !text-sm"
+                placeholder="Search bill #, table, customer..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <select
+              className="sd-input sm:w-36 !py-2 !text-sm"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              aria-label="Order type"
+            >
+              <option value="all">All types</option>
+              <option value="dine_in">Dine-In</option>
+              <option value="takeaway">Takeaway</option>
+              <option value="qr">QR Order</option>
+              <option value="online">Online</option>
+            </select>
+          </div>
+        </div>
+      )}
+
+      {/* Body */}
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 animate-pulse">
           {[1, 2, 3].map((i) => (
@@ -390,14 +479,137 @@ function OrdersPage() {
         </div>
       ) : orderedList.length === 0 ? (
         <EmptyState
-          icon={ShoppingBag}
-          title={view === 'live' ? 'No live orders right now' : 'No completed bills yet'}
+          icon={view === 'cashier' ? CheckCircle2 : ShoppingBag}
+          title={
+            view === 'cashier'
+              ? 'All bills collected!'
+              : view === 'live'
+              ? 'No live orders right now'
+              : 'No paid bills yet'
+          }
           description={
-            view === 'live'
+            view === 'cashier'
+              ? 'Zero unpaid tables or takeaway orders right now. New bills will appear here automatically.'
+              : view === 'live'
               ? 'All caught up! Incoming QR orders and unpaid kitchen orders will appear here automatically.'
-              : 'Completed counter POS bills and finished orders will show up here for easy receipt reprinting.'
+              : 'Completed counter POS bills and paid orders will show up here for easy receipt reprinting.'
           }
         />
+      ) : view === 'cashier' ? (
+        /* Ultra-Simple, Dynamic Cashier Payment Cards — ONE-TAP Collect */
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+          {orderedList.map((order) => {
+            const stage = getCashierStage(order);
+            const sourceMeta = getSourceMeta(order);
+            const SourceIcon = sourceMeta.icon;
+            const shortCode = String(order.orderNumber || '').split('-').pop();
+            const isBusy = busyId === order._id;
+            const isReadyToClose = ['ready', 'completed'].includes(order.status);
+
+            return (
+              <article
+                key={order._id}
+                className={`sd-panel border-t-4 ${stage.bar} p-5 flex flex-col justify-between gap-4 transition hover:shadow-md`}
+              >
+                <div className="space-y-3">
+                  {/* Giant Table + Giant Total */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-2xl font-bold tracking-tight text-slate-900 truncate">
+                        {order.tableNumber ? `Table ${order.tableNumber}` : getOrderTypeLabel(order.orderType)}
+                      </h3>
+                      <div className="flex items-center gap-2 flex-wrap mt-1">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${stage.cls}`}>
+                          {stage.label}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                          <Clock className="w-3.5 h-3.5" />
+                          {formatTimeAgo(order.createdAt)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">To Pay</p>
+                      <p className="text-2xl font-extrabold text-emerald-700 tabular-nums leading-tight">
+                        {formatMoney(order.grandTotal, sym)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Guest / Source meta */}
+                  <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500">
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-semibold ${sourceMeta.cls}`}>
+                      <SourceIcon className="w-3 h-3" />
+                      {sourceMeta.label}
+                    </span>
+                    <span>#{shortCode || order.orderNumber}</span>
+                    {order.customerName && (
+                      <span className="font-semibold text-slate-700">· {order.customerName}</span>
+                    )}
+                  </div>
+
+                  {/* Compact Clean Item List */}
+                  <ul className="pt-2.5 border-t border-slate-100 space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                    {(order.items || []).map((item, idx) => (
+                      <li key={idx} className="flex items-baseline justify-between gap-2 text-sm">
+                        <span className="text-slate-800 truncate">
+                          <strong className="text-slate-900 tabular-nums mr-1.5">{item.quantity}×</strong>
+                          {item.name}
+                          {item.variantName ? ` (${item.variantName})` : ''}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-500 tabular-nums shrink-0">
+                          {formatMoney(item.lineTotal, sym)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* One-Tap Collect Buttons */}
+                <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    {PAY_METHODS.map((m) => {
+                      const MIcon = m.icon;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          disabled={Boolean(busyId)}
+                          onClick={() => handleQuickCollect(order, m.id)}
+                          className={`flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl border-2 text-xs font-bold transition active:scale-[0.96] disabled:opacity-50 ${m.cls}`}
+                        >
+                          <MIcon className="w-5 h-5" />
+                          <span>{isBusy && busyMethod === m.id ? 'Saving...' : m.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setReceiptOrder(order)}
+                      className="inline-flex items-center gap-1.5 font-semibold text-slate-600 hover:text-slate-900 px-2 py-1 rounded-lg hover:bg-slate-100 transition"
+                    >
+                      <Receipt className="w-3.5 h-3.5" /> View / Print Bill
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaymentMethod('other');
+                        setCompleteOnPay(isReadyToClose);
+                        setPayingOrder(order);
+                      }}
+                      className="font-semibold text-slate-500 hover:text-slate-800 px-2 py-1 rounded-lg hover:bg-slate-100 transition"
+                    >
+                      Other method
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
       ) : view === 'live' ? (
         /* Dynamic Live Action Cards */
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
@@ -427,7 +639,6 @@ function OrdersPage() {
                 }`}
               >
                 <div className="space-y-3">
-                  {/* Prominent Header */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -466,7 +677,6 @@ function OrdersPage() {
                     </p>
                   )}
 
-                  {/* Items */}
                   <ul className="pt-2.5 border-t border-slate-100 space-y-1.5">
                     {(order.items || []).map((item, idx) => (
                       <li key={idx} className="flex items-start justify-between gap-2 text-sm">
@@ -494,7 +704,6 @@ function OrdersPage() {
                   )}
                 </div>
 
-                {/* Actions Footer */}
                 <div className="pt-3 border-t border-slate-100 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <StatusBadge
@@ -523,11 +732,11 @@ function OrdersPage() {
                       </button>
                     )}
 
-                    {order.paymentStatus !== 'paid' && user?.role !== 'kitchen' && (
+                    {order.paymentStatus !== 'paid' && canCollectPayment && (
                       <button
                         type="button"
                         onClick={() => {
-                          setCompleteOnPay(true);
+                          setCompleteOnPay(['ready', 'completed'].includes(order.status));
                           setPayingOrder(order);
                         }}
                         className="sd-btn-secondary !py-2 !px-3 !text-xs"
@@ -546,7 +755,7 @@ function OrdersPage() {
                       <Receipt className="w-3.5 h-3.5" />
                     </button>
 
-                    {['pending', 'accepted'].includes(order.status) && user?.role !== 'kitchen' && (
+                    {['pending', 'accepted'].includes(order.status) && canCollectPayment && (
                       <button
                         type="button"
                         disabled={busyId === order._id}
@@ -563,7 +772,7 @@ function OrdersPage() {
           })}
         </div>
       ) : (
-        /* Completed Bills — Read-Only History */
+        /* Paid Bills — Read-Only History */
         <div className="sd-panel overflow-hidden">
           <div className={`hidden xl:grid ${COLS} px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500`}>
             <span>Bill / Order</span>
@@ -626,7 +835,7 @@ function OrdersPage() {
                   >
                     <Receipt className="w-3.5 h-3.5" /> Receipt
                   </button>
-                  {order.paymentStatus !== 'paid' && order.status !== 'cancelled' && user?.role !== 'kitchen' && (
+                  {order.paymentStatus !== 'paid' && order.status !== 'cancelled' && canCollectPayment && (
                     <button
                       type="button"
                       onClick={() => {
@@ -645,12 +854,12 @@ function OrdersPage() {
         </div>
       )}
 
-      {/* Collect Payment Modal */}
+      {/* Fallback Payment Modal (for Other method / Live card Pay button) */}
       <Modal
         open={Boolean(payingOrder)}
         onClose={() => setPayingOrder(null)}
         title="Collect Payment"
-        subtitle={payingOrder ? `Order ${payingOrder.orderNumber} — ${formatMoney(payingOrder.grandTotal, sym)}` : ''}
+        subtitle={payingOrder ? `${payingOrder.tableNumber ? `Table ${payingOrder.tableNumber}` : payingOrder.orderNumber} — ${formatMoney(payingOrder.grandTotal, sym)}` : ''}
         size="sm"
       >
         <form onSubmit={handleRecordPayment} className="space-y-4">
