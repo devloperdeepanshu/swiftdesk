@@ -27,6 +27,12 @@ async function listOrders(req, res, next) {
     if (req.query.status && req.query.status !== 'all') {
       if (req.query.status === 'active') {
         query.status = { $in: ['pending', 'accepted', 'preparing', 'ready'] };
+      } else if (req.query.status === 'ready_to_pay') {
+        query.paymentStatus = 'unpaid';
+        query.status = 'completed';
+      } else if (req.query.status === 'unpaid_kitchen') {
+        query.paymentStatus = 'unpaid';
+        query.status = { $in: ['pending', 'accepted', 'preparing', 'ready'] };
       } else if (req.query.status === 'unpaid') {
         query.paymentStatus = 'unpaid';
         query.status = { $ne: 'cancelled' };
@@ -66,7 +72,7 @@ async function listOrders(req, res, next) {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || '30', 10)));
     const skip = (page - 1) * limit;
 
-    const [orders, total, liveCount, unpaidAgg] = await Promise.all([
+    const [orders, total, liveCount, readyToPayAgg, inKitchenUnpaidCount] = await Promise.all([
       Order.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
       Order.countDocuments(query),
       Order.countDocuments({
@@ -78,7 +84,7 @@ async function listOrders(req, res, next) {
           $match: {
             restaurantId: req.restaurantId,
             paymentStatus: 'unpaid',
-            status: { $ne: 'cancelled' },
+            status: 'completed',
           },
         },
         {
@@ -89,15 +95,27 @@ async function listOrders(req, res, next) {
           },
         },
       ]),
+      Order.countDocuments({
+        restaurantId: req.restaurantId,
+        paymentStatus: 'unpaid',
+        status: { $in: ['pending', 'accepted', 'preparing', 'ready'] },
+      }),
     ]);
 
-    const unpaidCount = unpaidAgg[0]?.count || 0;
-    const unpaidTotal = Math.round((unpaidAgg[0]?.total || 0) * 100) / 100;
+    const readyToPayCount = readyToPayAgg[0]?.count || 0;
+    const readyToPayTotal = Math.round((readyToPayAgg[0]?.total || 0) * 100) / 100;
 
     return res.json({
       success: true,
       data: orders,
-      counts: { liveCount, unpaidCount, unpaidTotal },
+      counts: {
+        liveCount,
+        readyToPayCount,
+        readyToPayTotal,
+        inKitchenUnpaidCount,
+        unpaidCount: readyToPayCount,
+        unpaidTotal: readyToPayTotal,
+      },
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 },
     });
   } catch (err) {

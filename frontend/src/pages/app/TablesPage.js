@@ -233,7 +233,7 @@ function TablesPage() {
                       <QrCode className="w-3.5 h-3.5" /> QR Code
                     </button>
                     {tbl.status === 'occupied' ? (
-                      tbl.activeOrder?.paymentStatus === 'unpaid' ? (
+                      tbl.activeOrder?.status === 'completed' && tbl.activeOrder?.paymentStatus === 'unpaid' ? (
                         <Link
                           to="/app/orders?tab=cashier"
                           className="sd-btn-primary !py-1.5 !px-2 !text-xs !bg-emerald-600 hover:!bg-emerald-700"

@@ -107,7 +107,7 @@ function getCashierStage(order) {
 }
 
 function statusParamForView(v) {
-  if (v === 'cashier') return 'unpaid';
+  if (v === 'cashier') return 'ready_to_pay';
   if (v === 'history') return 'completed,cancelled';
   return 'active';
 }
@@ -137,7 +137,14 @@ function OrdersPage() {
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [counts, setCounts] = useState({ liveCount: 0, unpaidCount: 0, unpaidTotal: 0 });
+  const [counts, setCounts] = useState({
+    liveCount: 0,
+    readyToPayCount: 0,
+    readyToPayTotal: 0,
+    inKitchenUnpaidCount: 0,
+    unpaidCount: 0,
+    unpaidTotal: 0,
+  });
   const [, setTick] = useState(0);
 
   const [receiptOrder, setReceiptOrder] = useState(null);
@@ -152,7 +159,7 @@ function OrdersPage() {
     const param = searchParams.get('tab');
     if (param === 'cashier' && canCollectPayment && view !== 'cashier') {
       setView('cashier');
-      setStatusFilter('unpaid');
+      setStatusFilter('ready_to_pay');
       setLoading(true);
     } else if (param === 'history' && view !== 'history') {
       setView('history');
@@ -227,11 +234,11 @@ function OrdersPage() {
     try {
       const res = await api.patch(`/orders/${orderId}/status`, { status });
       const updated = res.data.data;
-      toast.success(
+          toast.success(
         status === 'completed'
           ? updated.paymentStatus === 'paid'
             ? 'Order completed & moved to Paid Bills.'
-            : 'Order served! Table stays open in Cashier / To Pay until paid.'
+            : 'Order served! Now showing in Cashier / To Pay.'
           : `Order marked ${status}.`
       );
       loadOrders();
@@ -320,7 +327,7 @@ function OrdersPage() {
           </h1>
           <p className="text-sm text-slate-500">
             {view === 'cashier'
-              ? 'Tap Cash, UPI, or Card to collect payment in one click and free the table.'
+              ? 'Only served bills appear here by default. Tap Cash, UPI, or Card to collect & free the table.'
               : view === 'live'
               ? 'Incoming QR, unpaid and kitchen-sent orders. Counter bills auto-complete cleanly.'
               : 'Read-only history of paid POS counter bills and finished orders.'}
@@ -343,7 +350,7 @@ function OrdersPage() {
         </div>
       </div>
 
-      {/* Primary Tabs: Live Orders | Cashier / To Pay | Paid Bills */}
+      {/* To Pay tab badge */}
       <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 w-full sm:w-auto overflow-x-auto">
         <button
           type="button"
@@ -397,29 +404,77 @@ function OrdersPage() {
 
       {/* Cashier Live Summary Banner */}
       {view === 'cashier' && (
-        <div className="sd-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-emerald-50/70 via-white to-blue-50/50 border-emerald-200">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 sd-keep-white">
-              <Wallet className="w-6 h-6" />
+        <div className="space-y-3">
+          <div className="sd-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-emerald-50/70 via-white to-blue-50/50 border-emerald-200">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 sd-keep-white">
+                <Wallet className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                  {statusFilter === 'unpaid_kitchen' ? 'Still in Kitchen (Pay Early)' : 'Ready to Collect'}
+                </p>
+                <p className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+                  {statusFilter === 'unpaid_kitchen' ? (
+                    <>
+                      {counts.inKitchenUnpaidCount} order{counts.inKitchenUnpaidCount === 1 ? '' : 's'}
+                      <span className="ml-2 text-sm font-medium text-slate-500">
+                        · not served yet (early payment)
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      {formatMoney(counts.readyToPayTotal, sym)}
+                      <span className="ml-2 text-sm font-medium text-slate-500">
+                        · {counts.readyToPayCount} served bill{counts.readyToPayCount === 1 ? '' : 's'}
+                      </span>
+                    </>
+                  )}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Total Pending to Collect</p>
-              <p className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
-                {formatMoney(counts.unpaidTotal, sym)}
-                <span className="ml-2 text-sm font-medium text-slate-500">
-                  · {counts.unpaidCount} unpaid bill{counts.unpaidCount === 1 ? '' : 's'}
-                </span>
-              </p>
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                className="sd-input pl-9 !py-2 !text-sm"
+                placeholder="Find table #, guest, bill..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </div>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              className="sd-input pl-9 !py-2 !text-sm"
-              placeholder="Find table #, guest, bill..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('ready_to_pay');
+                setLoading(true);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                statusFilter === 'ready_to_pay'
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                  : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Ready to Pay ({counts.readyToPayCount})
+            </button>
+            {counts.inKitchenUnpaidCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('unpaid_kitchen');
+                  setLoading(true);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                  statusFilter === 'unpaid_kitchen'
+                    ? 'bg-amber-50 border-amber-300 text-amber-800'
+                    : 'bg-white border-slate-200 text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Still in Kitchen ({counts.inKitchenUnpaidCount})
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -482,14 +537,18 @@ function OrdersPage() {
           icon={view === 'cashier' ? CheckCircle2 : ShoppingBag}
           title={
             view === 'cashier'
-              ? 'All bills collected!'
+              ? statusFilter === 'unpaid_kitchen'
+                ? 'No unpaid orders in kitchen'
+                : 'No served bills waiting to pay'
               : view === 'live'
               ? 'No live orders right now'
               : 'No paid bills yet'
           }
           description={
             view === 'cashier'
-              ? 'Zero unpaid tables or takeaway orders right now. New bills will appear here automatically.'
+              ? statusFilter === 'unpaid_kitchen'
+                ? 'Every active order in the kitchen is already paid.'
+                : 'Orders move here automatically once marked Serve & Complete in Live Orders.'
               : view === 'live'
               ? 'All caught up! Incoming QR orders and unpaid kitchen orders will appear here automatically.'
               : 'Completed counter POS bills and paid orders will show up here for easy receipt reprinting.'

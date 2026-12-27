@@ -671,7 +671,7 @@ function PosPage() {
 
   const loadUnpaidOrders = useCallback(async () => {
     try {
-      const res = await api.get('/orders?status=unpaid&limit=20');
+      const res = await api.get('/orders?status=ready_to_pay&limit=20');
       setUnpaidOrders(res.data.data || []);
     } catch (e) {
       // keep POS usable even if unpaid strip fails
