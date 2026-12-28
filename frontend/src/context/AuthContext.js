@@ -132,11 +132,27 @@ export function AuthProvider({ children }) {
   const register = useCallback(
     async (payload) => {
       const res = await api.post('/auth/register', payload);
+      if (res.data.data?.token) {
+        applySession(res.data.data);
+      }
+      return res.data.data;
+    },
+    [applySession]
+  );
+
+  const verifyOtp = useCallback(
+    async (email, otp) => {
+      const res = await api.post('/auth/verify-otp', { email, otp });
       applySession(res.data.data);
       return res.data.data;
     },
     [applySession]
   );
+
+  const resendOtp = useCallback(async (email) => {
+    const res = await api.post('/auth/resend-otp', { email });
+    return res.data;
+  }, []);
 
   const logout = useCallback(async () => {
     try {
@@ -170,6 +186,8 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user && restaurant),
         login,
         register,
+        verifyOtp,
+        resendOtp,
         logout,
         refreshProfile,
         setRestaurant: updateRestaurant,

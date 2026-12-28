@@ -5,6 +5,8 @@ const { authenticate } = require('../middleware/auth');
 const { authLimiter } = require('../middleware/rateLimiter');
 
 router.post('/register', authLimiter, authController.register);
+router.post('/verify-otp', authLimiter, authController.verifyEmailOtp);
+router.post('/resend-otp', authLimiter, authController.resendEmailOtp);
 router.post('/login', authLimiter, authController.login);
 router.post('/logout', authenticate, authController.logout);
 router.get('/me', authenticate, authController.me);

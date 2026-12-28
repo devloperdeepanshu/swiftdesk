@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
+import EmailOtpCard from '../../components/common/EmailOtpCard';
 import { useAuth } from '../../context/AuthContext';
 import { usePageMeta } from '../../utils/seo';
 import { useToast } from '../../context/ToastContext';
 
 function LoginPage() {
   usePageMeta({ title: 'Sign in — SwiftDesk', description: 'Sign in to your SwiftDesk restaurant workspace.', path: '/login' });
-  const { login } = useAuth();
+  const { login, verifyOtp, resendOtp } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -16,26 +17,66 @@ function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [otpStep, setOtpStep] = useState(null);
+  const [resending, setResending] = useState(false);
+
+  function goAfterAuth(data) {
+    toast.success(`Welcome back, ${data.user.name}!`);
+    if (data.user.role === 'owner' && !data.restaurant.onboardingCompleted) {
+      navigate('/app/onboarding');
+    } else if (data.user.role === 'kitchen') {
+      navigate('/app/kds');
+    } else if (data.user.role === 'cashier') {
+      navigate('/app/orders?tab=cashier');
+    } else {
+      navigate('/app/dashboard');
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
     setLoading(true);
     try {
       const data = await login(email, password);
-      toast.success(`Welcome back, ${data.user.name}!`);
-      if (data.user.role === 'owner' && !data.restaurant.onboardingCompleted) {
-        navigate('/app/onboarding');
-      } else if (data.user.role === 'kitchen') {
-        navigate('/app/kds');
-      } else if (data.user.role === 'cashier') {
-        navigate('/app/pos');
-      } else {
-        navigate('/app/dashboard');
-      }
+      goAfterAuth(data);
     } catch (err) {
+      const code = err.response?.data?.code;
+      if (code === 'EMAIL_NOT_VERIFIED') {
+        const d = err.response.data.data || {};
+        setOtpStep({ email: d.email || email, devOtp: d.devOtp || null });
+        toast.info(err.response.data.message || 'Please verify your email to continue.');
+        return;
+      }
       toast.error(err.response?.data?.message || 'Unable to sign in. Please check your credentials.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleVerifyOtp(otp) {
+    setLoading(true);
+    try {
+      const data = await verifyOtp(otpStep.email, otp);
+      goAfterAuth(data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Invalid verification code.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResendOtp() {
+    setResending(true);
+    try {
+      const res = await resendOtp(otpStep.email);
+      setOtpStep((prev) => ({ ...prev, devOtp: res.devOtp || prev?.devOtp || null }));
+      toast.success(res.message || 'Verification code resent.');
+      return true;
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not resend code.');
+      return false;
+    } finally {
+      setResending(false);
     }
   }
 
@@ -49,8 +90,21 @@ function LoginPage() {
         </div>
 
         <div className="sd-card p-6 sm:p-8 ">
+          {otpStep ? (
+            <EmailOtpCard
+              email={otpStep.email}
+              devOtp={otpStep.devOtp}
+              loading={loading}
+              resending={resending}
+              onVerify={handleVerifyOtp}
+              onResend={handleResendOtp}
+              onBack={() => setOtpStep(null)}
+              backLabel="Back to login"
+            />
+          ) : (
+            <>
           <h1 className="text-2xl font-semibold text-slate-900">Sign in</h1>
-          <p className="text-sm text-slate-400 mt-1">Access your restaurant or café workspace.</p>
+          <p className="text-sm text-slate-500 mt-1">Access your restaurant or café workspace.</p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
@@ -102,12 +156,14 @@ function LoginPage() {
             </button>
           </form>
 
-          <p className="text-xs text-center text-slate-400 mt-6">
+          <p className="text-xs text-center text-slate-500 mt-6">
             New to SwiftDesk?{' '}
             <Link to="/register" className="text-blue-600 font-semibold hover:underline">
               Create your restaurant account
             </Link>
           </p>
+            </>
+          )}
         </div>
 
         <p className="text-[11px] text-center text-slate-500 mt-5">

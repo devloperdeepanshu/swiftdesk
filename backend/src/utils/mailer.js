@@ -1,0 +1,152 @@
+const https = require('https');
+const nodemailer = require('nodemailer');
+const env = require('../config/env');
+
+let cachedTransporter = null;
+
+function isResendConfigured() {
+  return Boolean(env.resendApiKey);
+}
+
+function isSmtpConfigured() {
+  return Boolean(env.smtpUser && env.smtpPass);
+}
+
+function isEmailConfigured() {
+  return isResendConfigured() || isSmtpConfigured();
+}
+
+function getTransporter() {
+  if (cachedTransporter) return cachedTransporter;
+  if (env.smtpHost) {
+    cachedTransporter = nodemailer.createTransport({
+      host: env.smtpHost,
+      port: env.smtpPort || 587,
+      secure: env.smtpSecure || env.smtpPort === 465,
+      auth: { user: env.smtpUser, pass: env.smtpPass },
+    });
+  } else {
+    cachedTransporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: { user: env.smtpUser, pass: env.smtpPass },
+    });
+  }
+  return cachedTransporter;
+}
+
+function sendViaResend({ to, subject, html, text }) {
+  return new Promise((resolve, reject) => {
+    const payload = JSON.stringify({
+      from: env.emailFrom,
+      to: Array.isArray(to) ? to : [to],
+      subject,
+      html,
+      text,
+    });
+    const req = https.request(
+      {
+        hostname: 'api.resend.com',
+        path: '/emails',
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.resendApiKey}`,
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+        },
+        timeout: 12000,
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => { data += chunk; });
+        res.on('end', () => {
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            return resolve({ provider: 'resend' });
+          }
+          const err = new Error(`Email delivery failed (HTTP ${res.statusCode})`);
+          err.statusCode = 502;
+          return reject(err);
+        });
+      }
+    );
+    req.on('error', reject);
+    req.on('timeout', () => { req.destroy(); reject(new Error('Email request timed out')); });
+    req.write(payload);
+    req.end();
+  });
+}
+
+async function sendEmail({ to, subject, html, text }) {
+  if (isResendConfigured()) {
+    return sendViaResend({ to, subject, html, text });
+  }
+  if (isSmtpConfigured()) {
+    const transporter = getTransporter();
+    await transporter.sendMail({
+      from: env.emailFrom,
+      to,
+      subject,
+      html,
+      text,
+    });
+    return { provider: 'smtp' };
+  }
+  return { skipped: true };
+}
+
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function sendVerificationOtpEmail({ to, name, otp, businessName }) {
+  const safeName = escapeHtml(name || 'there');
+  const safeBiz = escapeHtml(businessName || 'your restaurant');
+  const subject = `${otp} is your SwiftDesk verification code`;
+  const text = `Hi ${name || 'there'},\n\nYour 6-digit SwiftDesk verification code for ${businessName || 'your restaurant'} is: ${otp}\n\nThis code expires in 10 minutes. If you did not request this, please ignore this email.\n\n— SwiftDesk`;
+  const html = `
+    <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#f8fafc;border-radius:16px;border:1px solid #e2e8f0;">
+      <h2 style="margin:0 0 8px;color:#0f172a;font-size:20px;">Verify your SwiftDesk account</h2>
+      <p style="margin:0 0 18px;color:#475569;font-size:14px;line-height:1.5;">
+        Hi <strong>${safeName}</strong>, enter this 6-digit code to verify <strong>${safeBiz}</strong>:
+      </p>
+      <div style="background:#ffffff;border:2px solid #2563eb;border-radius:12px;padding:18px;text-align:center;margin-bottom:18px;">
+        <span style="font-size:34px;font-weight:800;letter-spacing:10px;color:#1e40af;font-family:monospace;">${otp}</span>
+      </div>
+      <p style="margin:0;color:#64748b;font-size:12px;line-height:1.5;">
+        This code expires in <strong>10 minutes</strong>. Never share your OTP with anyone.
+      </p>
+    </div>
+  `;
+  return sendEmail({ to, subject, html, text });
+}
+
+async function sendPasswordResetEmail({ to, name, resetUrl }) {
+  const safeName = escapeHtml(name || 'there');
+  const subject = 'Reset your SwiftDesk password';
+  const text = `Hi ${name || 'there'},\n\nReset your SwiftDesk password using this link (expires in 30 minutes):\n${resetUrl}\n\nIf you did not request this, please ignore this email.\n\n— SwiftDesk`;
+  const html = `
+    <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#f8fafc;border-radius:16px;border:1px solid #e2e8f0;">
+      <h2 style="margin:0 0 8px;color:#0f172a;font-size:20px;">Reset your password</h2>
+      <p style="margin:0 0 18px;color:#475569;font-size:14px;line-height:1.5;">
+        Hi <strong>${safeName}</strong>, click the button below to choose a new password. This link expires in 30 minutes.
+      </p>
+      <a href="${resetUrl}" style="display:inline-block;padding:12px 22px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:700;font-size:14px;">
+        Reset Password
+      </a>
+      <p style="margin:18px 0 0;color:#64748b;font-size:12px;">
+        If you didn't request this, you can safely ignore this email.
+      </p>
+    </div>
+  `;
+  return sendEmail({ to, subject, html, text });
+}
+
+module.exports = {
+  isEmailConfigured,
+  sendEmail,
+  sendVerificationOtpEmail,
+  sendPasswordResetEmail,
+};

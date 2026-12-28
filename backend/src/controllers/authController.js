@@ -10,6 +10,53 @@ const { generateUniqueSlug, generateSecureToken, hashToken } = require('../utils
 const { isValidEmail, sanitizeString } = require('../middleware/validate');
 const { logAudit } = require('../utils/audit');
 const { createAndEmitNotification } = require('../utils/notifications');
+const {
+  isEmailConfigured,
+  sendVerificationOtpEmail,
+  sendPasswordResetEmail,
+} = require('../utils/mailer');
+
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+
+function shouldRequireEmailOtp() {
+  return isEmailConfigured() || !env.isProd;
+}
+
+function generateSixDigitOtp() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+function hashesMatch(a, b) {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+async function issueAndSendOtp(user, businessName) {
+  const otp = generateSixDigitOtp();
+  user.emailOtpHash = hashToken(otp);
+  user.emailOtpExpiresAt = new Date(Date.now() + OTP_TTL_MS);
+  user.emailOtpAttempts = 0;
+  user.emailOtpLastSentAt = new Date();
+  await user.save();
+
+  let devOtp = null;
+  if (isEmailConfigured()) {
+    await sendVerificationOtpEmail({
+      to: user.email,
+      name: user.name,
+      otp,
+      businessName,
+    });
+  } else if (!env.isProd) {
+    devOtp = otp;
+  }
+  return { devOtp, emailSent: isEmailConfigured() };
+}
 
 async function ensureDefaultPlans() {
   const count = await SubscriptionPlan.countDocuments();
@@ -96,8 +143,27 @@ async function register(req, res, next) {
       return res.status(400).json({ success: false, message: 'Password must be at least 8 characters long.' });
     }
 
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email }).select('+emailOtpLastSentAt');
     if (existingUser) {
+      if (existingUser.isEmailVerified === false && shouldRequireEmailOtp()) {
+        const restaurant = await Restaurant.findById(existingUser.restaurantId);
+        existingUser.name = ownerName;
+        if (phone) existingUser.phone = phone;
+        existingUser.passwordHash = await bcrypt.hash(password, 12);
+        const { devOtp, emailSent } = await issueAndSendOtp(existingUser, restaurant?.name || businessName);
+        return res.status(200).json({
+          success: true,
+          message: emailSent
+            ? 'Verification code sent to your email. Please enter the 6-digit OTP.'
+            : 'Please enter the 6-digit verification code to finish registration.',
+          data: {
+            verificationRequired: true,
+            email: existingUser.email,
+            businessName: restaurant?.name || businessName,
+            ...(devOtp ? { devOtp } : {}),
+          },
+        });
+      }
       return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
     }
 
@@ -114,6 +180,7 @@ async function register(req, res, next) {
       onboardingCompleted: false,
     });
 
+    const requireOtp = shouldRequireEmailOtp();
     const passwordHash = await bcrypt.hash(password, 12);
     const user = await User.create({
       restaurantId: restaurant._id,
@@ -122,13 +189,14 @@ async function register(req, res, next) {
       phone,
       passwordHash,
       role: 'owner',
+      isEmailVerified: !requireOtp,
       permissions: {
         manageMenu: true,
         viewReports: true,
         manageTables: true,
         manageOrders: true,
       },
-      lastLoginAt: new Date(),
+      lastLoginAt: requireOtp ? null : new Date(),
     });
 
     // Attach default free trial subscription
@@ -157,8 +225,6 @@ async function register(req, res, next) {
       modulesSnapshot: { ...plan.modules },
     });
 
-    const token = signUserToken(user);
-
     await createAndEmitNotification({
       restaurantId: restaurant._id,
       title: 'Welcome to SwiftDesk!',
@@ -175,9 +241,27 @@ async function register(req, res, next) {
       action: 'RESTAURANT_REGISTERED',
       entity: 'Restaurant',
       entityId: restaurant._id,
-      details: { planCode: plan.code, trialDays },
+      details: { planCode: plan.code, trialDays, otpRequired: requireOtp },
       ipAddress: req.ip,
     });
+
+    if (requireOtp) {
+      const { devOtp, emailSent } = await issueAndSendOtp(user, restaurant.name);
+      return res.status(201).json({
+        success: true,
+        message: emailSent
+          ? `We sent a 6-digit verification code to ${email}.`
+          : 'Workspace created! Enter the verification code to activate your account.',
+        data: {
+          verificationRequired: true,
+          email: user.email,
+          businessName: restaurant.name,
+          ...(devOtp ? { devOtp } : {}),
+        },
+      });
+    }
+
+    const token = signUserToken(user);
 
     return res.status(201).json({
       success: true,
@@ -226,6 +310,28 @@ async function login(req, res, next) {
         success: false,
         code: 'RESTAURANT_SUSPENDED',
         message: restaurant.suspensionReason || 'Your restaurant account is currently suspended.',
+      });
+    }
+
+    if (user.isEmailVerified === false && shouldRequireEmailOtp()) {
+      const userWithOtp = await User.findById(user._id).select('+emailOtpLastSentAt');
+      const sinceLast = userWithOtp?.emailOtpLastSentAt
+        ? Date.now() - new Date(userWithOtp.emailOtpLastSentAt).getTime()
+        : OTP_RESEND_COOLDOWN_MS + 1;
+      let devOtp = null;
+      if (sinceLast >= OTP_RESEND_COOLDOWN_MS) {
+        const sent = await issueAndSendOtp(userWithOtp, restaurant.name);
+        devOtp = sent.devOtp;
+      }
+      return res.status(403).json({
+        success: false,
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Please verify your email with the 6-digit OTP code before signing in.',
+        data: {
+          verificationRequired: true,
+          email: user.email,
+          ...(devOtp ? { devOtp } : {}),
+        },
       });
     }
 
@@ -292,6 +398,123 @@ async function me(req, res) {
   });
 }
 
+async function verifyEmailOtp(req, res, next) {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const otp = String(req.body.otp || '').trim();
+
+    if (!isValidEmail(email) || !/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email and 6-digit OTP code.' });
+    }
+
+    const user = await User.findOne({ email }).select('+emailOtpHash +emailOtpExpiresAt +emailOtpAttempts');
+    if (!user) {
+      return res.status(400).json({ success: false, message: 'Invalid email or verification code.' });
+    }
+    if (!user.isActive) {
+      return res.status(403).json({ success: false, message: 'Account is deactivated.' });
+    }
+    if (!user.emailOtpHash || !user.emailOtpExpiresAt) {
+      return res.status(400).json({ success: false, message: 'No active OTP found. Please request a new code.' });
+    }
+    if (user.emailOtpAttempts >= OTP_MAX_ATTEMPTS) {
+      return res.status(429).json({
+        success: false,
+        message: 'Too many wrong attempts. Please tap "Resend Code" to get a new OTP.',
+      });
+    }
+    if (new Date(user.emailOtpExpiresAt).getTime() < Date.now()) {
+      return res.status(400).json({ success: false, message: 'OTP expired. Please request a new verification code.' });
+    }
+
+    if (!hashesMatch(hashToken(otp), user.emailOtpHash)) {
+      user.emailOtpAttempts = (user.emailOtpAttempts || 0) + 1;
+      await user.save();
+      const remaining = Math.max(0, OTP_MAX_ATTEMPTS - user.emailOtpAttempts);
+      return res.status(400).json({
+        success: false,
+        message: `Incorrect OTP code. ${remaining} attempt${remaining === 1 ? '' : 's'} left.`,
+      });
+    }
+
+    user.isEmailVerified = true;
+    user.emailOtpHash = null;
+    user.emailOtpExpiresAt = null;
+    user.emailOtpAttempts = 0;
+    user.lastLoginAt = new Date();
+    await user.save();
+
+    const [restaurant, subscription] = await Promise.all([
+      Restaurant.findById(user.restaurantId),
+      Subscription.findOne({ restaurantId: user.restaurantId }).lean(),
+    ]);
+    const token = signUserToken(user);
+
+    await logAudit({
+      restaurantId: user.restaurantId,
+      actorType: 'user',
+      actorId: user._id,
+      actorName: user.name,
+      action: 'EMAIL_VERIFIED',
+      entity: 'User',
+      entityId: user._id,
+      ipAddress: req.ip,
+    });
+
+    return res.json({
+      success: true,
+      message: 'Email verified! Welcome to SwiftDesk.',
+      data: {
+        token,
+        user: user.toSafeJSON(),
+        restaurant,
+        subscription,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function resendEmailOtp(req, res, next) {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+    }
+
+    const user = await User.findOne({ email }).select('+emailOtpLastSentAt');
+    if (!user || user.isEmailVerified !== false || !user.isActive) {
+      return res.json({
+        success: true,
+        message: 'If this email needs verification, a new 6-digit code has been sent.',
+      });
+    }
+
+    const sinceLast = user.emailOtpLastSentAt
+      ? Date.now() - new Date(user.emailOtpLastSentAt).getTime()
+      : OTP_RESEND_COOLDOWN_MS + 1;
+    if (sinceLast < OTP_RESEND_COOLDOWN_MS) {
+      const waitSec = Math.ceil((OTP_RESEND_COOLDOWN_MS - sinceLast) / 1000);
+      return res.status(429).json({
+        success: false,
+        message: `Please wait ${waitSec}s before requesting another code.`,
+      });
+    }
+
+    const restaurant = await Restaurant.findById(user.restaurantId).select('name').lean();
+    const { devOtp, emailSent } = await issueAndSendOtp(user, restaurant?.name || 'your restaurant');
+
+    return res.json({
+      success: true,
+      message: emailSent ? 'A new 6-digit code has been sent to your email.' : 'New verification code generated.',
+      ...(devOtp ? { devOtp } : {}),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function forgotPassword(req, res, next) {
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
@@ -308,8 +531,11 @@ async function forgotPassword(req, res, next) {
       user.resetPasswordExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
       await user.save();
 
-      if (!env.isProd) {
-        devResetUrl = `${env.clientUrl}/reset-password?token=${rawToken}`;
+      const resetUrl = `${env.clientUrl}/reset-password?token=${rawToken}`;
+      if (isEmailConfigured()) {
+        await sendPasswordResetEmail({ to: user.email, name: user.name, resetUrl }).catch(() => {});
+      } else if (!env.isProd) {
+        devResetUrl = resetUrl;
       }
       await logAudit({
         restaurantId: user.restaurantId,
@@ -384,6 +610,8 @@ async function resetPassword(req, res, next) {
 module.exports = {
   ensureDefaultPlans,
   register,
+  verifyEmailOtp,
+  resendEmailOtp,
   login,
   logout,
   me,

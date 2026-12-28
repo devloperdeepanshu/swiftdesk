@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Building2, Mail, Lock, User, Phone } from 'lucide-react';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
+import EmailOtpCard from '../../components/common/EmailOtpCard';
 import { useAuth } from '../../context/AuthContext';
 import { usePageMeta } from '../../utils/seo';
 import { useToast } from '../../context/ToastContext';
 
 function RegisterPage() {
   usePageMeta({ title: 'Start your free trial — SwiftDesk', description: 'Create your SwiftDesk workspace for POS billing, QR ordering and kitchen display.', path: '/register' });
-  const { register } = useAuth();
+  const { register, verifyOtp, resendOtp } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -23,6 +24,8 @@ function RegisterPage() {
     planCode: initialPlan,
   });
   const [loading, setLoading] = useState(false);
+  const [otpStep, setOtpStep] = useState(null);
+  const [resending, setResending] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -32,13 +35,46 @@ function RegisterPage() {
     }
     setLoading(true);
     try {
-      await register(form);
+      const data = await register(form);
+      if (data?.verificationRequired) {
+        setOtpStep({ email: data.email || form.email, devOtp: data.devOtp || null });
+        toast.success('Verification code sent! Enter the 6-digit OTP.');
+        return;
+      }
       toast.success('Workspace created! Let’s complete your quick setup.');
       navigate('/app/onboarding');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleVerifyOtp(otp) {
+    setLoading(true);
+    try {
+      await verifyOtp(otpStep.email, otp);
+      toast.success('Email verified! Let’s complete your quick setup.');
+      navigate('/app/onboarding');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Invalid verification code.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResendOtp() {
+    setResending(true);
+    try {
+      const res = await resendOtp(otpStep.email);
+      setOtpStep((prev) => ({ ...prev, devOtp: res.devOtp || prev?.devOtp || null }));
+      toast.success(res.message || 'Verification code resent.');
+      return true;
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not resend code.');
+      return false;
+    } finally {
+      setResending(false);
     }
   }
 
@@ -52,8 +88,21 @@ function RegisterPage() {
         </div>
 
         <div className="sd-card p-6 sm:p-8 ">
+          {otpStep ? (
+            <EmailOtpCard
+              email={otpStep.email}
+              devOtp={otpStep.devOtp}
+              loading={loading}
+              resending={resending}
+              onVerify={handleVerifyOtp}
+              onResend={handleResendOtp}
+              onBack={() => setOtpStep(null)}
+              backLabel="Edit details"
+            />
+          ) : (
+            <>
           <h1 className="text-2xl font-semibold text-slate-900">Start your free trial</h1>
-          <p className="text-sm text-slate-400 mt-1">
+          <p className="text-sm text-slate-500 mt-1">
             Launch your private SwiftDesk restaurant workspace in minutes.
           </p>
 
@@ -151,12 +200,14 @@ function RegisterPage() {
             </div>
           </form>
 
-          <p className="text-xs text-center text-slate-400 mt-6">
+          <p className="text-xs text-center text-slate-500 mt-6">
             Already have an account?{' '}
             <Link to="/login" className="text-blue-600 font-semibold hover:underline">
               Sign in
             </Link>
           </p>
+            </>
+          )}
         </div>
       </div>
     </div>
