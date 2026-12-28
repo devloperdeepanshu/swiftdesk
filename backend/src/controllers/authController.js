@@ -66,7 +66,9 @@ async function issueAndSendOtp(user, businessName) {
       console.error('OTP email delivery failed:', code || mailErr?.name, respCode, mailErr?.message);
       const err = new Error(
         isAuthErr
-          ? 'Gmail login rejected (EAUTH). Please double-check SMTP_USER and the 16-letter Google App Password.'
+          ? 'Email credentials rejected (EAUTH). Please check your Gmail App Password or GMAIL_SCRIPT_SECRET.'
+          : code === 'GMAIL_SCRIPT_ERROR'
+          ? mailErr.message
           : isTimeout
           ? `Gmail SMTP connection failed (${code || 'ETIMEDOUT'}) on both ports 587 & 465. Render free tier blocks outbound SMTP ports.`
           : `Could not send verification email (${code || 'MAIL_ERROR'}).`

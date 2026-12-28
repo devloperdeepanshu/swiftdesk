@@ -2,6 +2,10 @@ const https = require('https');
 const nodemailer = require('nodemailer');
 const env = require('../config/env');
 
+function isGmailScriptConfigured() {
+  return Boolean(env.gmailScriptUrl);
+}
+
 function isBrevoConfigured() {
   return Boolean(env.brevoApiKey);
 }
@@ -15,7 +19,7 @@ function isSmtpConfigured() {
 }
 
 function isEmailConfigured() {
-  return isBrevoConfigured() || isResendConfigured() || isSmtpConfigured();
+  return isGmailScriptConfigured() || isBrevoConfigured() || isResendConfigured() || isSmtpConfigured();
 }
 
 function cleanSmtpPass(raw) {
@@ -132,6 +136,57 @@ function httpsJsonPost({ hostname, path, headers, payload }) {
   });
 }
 
+async function sendViaGmailScript({ to, subject, html, text }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(env.gmailScriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      redirect: 'follow',
+      signal: controller.signal,
+      body: JSON.stringify({
+        secret: env.gmailScriptSecret || '',
+        to: Array.isArray(to) ? to.join(',') : to,
+        subject,
+        html,
+        text,
+        fromName: parseFromHeader(env.emailFrom).name || 'SwiftDesk',
+      }),
+    });
+    const raw = await res.text();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      // Apps Script may return plain HTML error page on misconfigured deployment
+    }
+    if (!res.ok || (parsed && parsed.ok === false)) {
+      const err = new Error(parsed?.error || `Gmail script failed (HTTP ${res.status}).`);
+      err.statusCode = 502;
+      err.code = parsed?.error === 'unauthorized' ? 'EAUTH' : 'GMAIL_SCRIPT_ERROR';
+      throw err;
+    }
+    if (!parsed && !/ok|sent|true/i.test(raw)) {
+      const err = new Error('Gmail script returned unexpected response. Make sure access is set to Anyone.');
+      err.statusCode = 502;
+      err.code = 'GMAIL_SCRIPT_ERROR';
+      throw err;
+    }
+    return { provider: 'gmail_script' };
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      const tErr = new Error('Gmail script request timed out.');
+      tErr.statusCode = 502;
+      tErr.code = 'ETIMEDOUT';
+      throw tErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function sendViaBrevo({ to, subject, html, text }) {
   const sender = parseFromHeader(env.emailFrom);
   const recipients = (Array.isArray(to) ? to : [to]).map((email) => ({ email }));
@@ -167,6 +222,9 @@ async function sendViaResend({ to, subject, html, text }) {
 }
 
 async function sendEmail({ to, subject, html, text }) {
+  if (isGmailScriptConfigured()) {
+    return sendViaGmailScript({ to, subject, html, text });
+  }
   if (isBrevoConfigured()) {
     return sendViaBrevo({ to, subject, html, text });
   }
