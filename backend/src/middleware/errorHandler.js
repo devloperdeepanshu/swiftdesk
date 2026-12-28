@@ -32,7 +32,9 @@ function errorHandler(err, req, res, next) {
 
   if (statusCode >= 500 && env.isProd) {
     console.error('Server Error:', err);
-    message = 'Something went wrong on our server. Please try again.';
+    if (!err.exposeMessage) {
+      message = 'Something went wrong on our server. Please try again.';
+    }
   } else if (statusCode >= 500) {
     console.error('Server Error:', err);
   }

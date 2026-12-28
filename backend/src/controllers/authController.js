@@ -55,20 +55,25 @@ async function issueAndSendOtp(user, businessName) {
       });
     } catch (mailErr) {
       const code = mailErr?.code || '';
+      const respCode = mailErr?.responseCode || '';
+      const isAuthErr = code === 'EAUTH' || respCode === 535 || respCode === 534;
       const isTimeout =
         code === 'ETIMEDOUT' ||
         code === 'ESOCKET' ||
         code === 'ECONNREFUSED' ||
         code === 'ENETUNREACH' ||
-        /timeout|timed out/i.test(mailErr?.message || '');
-      console.error('OTP email delivery failed:', code || mailErr?.name, mailErr?.message);
+        /timeout|timed out|unreachable/i.test(mailErr?.message || '');
+      console.error('OTP email delivery failed:', code || mailErr?.name, respCode, mailErr?.message);
       const err = new Error(
-        isTimeout
-          ? 'Email server timed out (Render free tier blocks SMTP ports 587/465). Please set BREVO_API_KEY (free 300 emails/day over HTTPS) or RESEND_API_KEY in server env vars.'
-          : 'Could not send verification email right now. Please check email settings or try again.'
+        isAuthErr
+          ? 'Gmail login rejected (EAUTH). Please double-check SMTP_USER and the 16-letter Google App Password.'
+          : isTimeout
+          ? `Gmail SMTP connection failed (${code || 'ETIMEDOUT'}) on both ports 587 & 465. Render free tier blocks outbound SMTP ports.`
+          : `Could not send verification email (${code || 'MAIL_ERROR'}).`
       );
       err.statusCode = 502;
       err.code = 'EMAIL_DELIVERY_FAILED';
+      err.exposeMessage = true;
       throw err;
     }
   } else if (!env.isProd) {

@@ -2,8 +2,6 @@ const https = require('https');
 const nodemailer = require('nodemailer');
 const env = require('../config/env');
 
-let cachedTransporter = null;
-
 function isBrevoConfigured() {
   return Boolean(env.brevoApiKey);
 }
@@ -20,6 +18,10 @@ function isEmailConfigured() {
   return isBrevoConfigured() || isResendConfigured() || isSmtpConfigured();
 }
 
+function cleanSmtpPass(raw) {
+  return String(raw || '').replace(/\s+/g, '');
+}
+
 function parseFromHeader(raw) {
   const str = String(raw || '').trim();
   const match = str.match(/^(.*?)<([^>]+)>$/);
@@ -32,29 +34,55 @@ function parseFromHeader(raw) {
   return { name: 'SwiftDesk', email: str || env.smtpUser || 'noreply@swiftdesk.in' };
 }
 
-function getTransporter() {
-  if (cachedTransporter) return cachedTransporter;
-  const timeoutOpts = {
-    connectionTimeout: 8000,
-    greetingTimeout: 8000,
-    socketTimeout: 10000,
-  };
-  if (env.smtpHost) {
-    cachedTransporter = nodemailer.createTransport({
-      host: env.smtpHost,
-      port: env.smtpPort || 587,
-      secure: env.smtpSecure || env.smtpPort === 465,
-      auth: { user: env.smtpUser, pass: env.smtpPass },
-      ...timeoutOpts,
-    });
-  } else {
-    cachedTransporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: { user: env.smtpUser, pass: env.smtpPass },
-      ...timeoutOpts,
-    });
+function createSmtpTransport(host, port, secure) {
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    family: 4, // avoid IPv6 ENETUNREACH/hangs on cloud containers
+    auth: {
+      user: String(env.smtpUser || '').trim(),
+      pass: cleanSmtpPass(env.smtpPass),
+    },
+    connectionTimeout: 7000,
+    greetingTimeout: 7000,
+    socketTimeout: 9000,
+  });
+}
+
+async function sendViaSmtpWithFallback({ to, subject, html, text }) {
+  const host = env.smtpHost || 'smtp.gmail.com';
+  const primaryPort = env.smtpPort || 587;
+  const primarySecure = env.smtpSecure || primaryPort === 465;
+
+  const attempts = [
+    { port: primaryPort, secure: primarySecure },
+    ...(primaryPort === 465
+      ? [{ port: 587, secure: false }]
+      : [{ port: 465, secure: true }]),
+  ];
+
+  let lastErr = null;
+  for (const cfg of attempts) {
+    try {
+      const transporter = createSmtpTransport(host, cfg.port, cfg.secure);
+      await transporter.sendMail({
+        from: env.emailFrom,
+        to,
+        subject,
+        html,
+        text,
+      });
+      return { provider: 'smtp', port: cfg.port };
+    } catch (err) {
+      lastErr = err;
+      // Don't retry another port if credentials themselves were rejected
+      if (err?.code === 'EAUTH' || err?.responseCode === 535 || err?.responseCode === 534) {
+        throw err;
+      }
+    }
   }
-  return cachedTransporter;
+  throw lastErr;
 }
 
 function httpsJsonPost({ hostname, path, headers, payload }) {
@@ -146,15 +174,7 @@ async function sendEmail({ to, subject, html, text }) {
     return sendViaResend({ to, subject, html, text });
   }
   if (isSmtpConfigured()) {
-    const transporter = getTransporter();
-    await transporter.sendMail({
-      from: env.emailFrom,
-      to,
-      subject,
-      html,
-      text,
-    });
-    return { provider: 'smtp' };
+    return sendViaSmtpWithFallback({ to, subject, html, text });
   }
   return { skipped: true };
 }
