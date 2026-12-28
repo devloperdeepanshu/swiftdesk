@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
@@ -6,6 +6,7 @@ import EmailOtpCard from '../../components/common/EmailOtpCard';
 import { useAuth } from '../../context/AuthContext';
 import { usePageMeta } from '../../utils/seo';
 import { useToast } from '../../context/ToastContext';
+import { getEmailSuggestion } from '../../utils/emailValidation';
 
 function LoginPage() {
   usePageMeta({ title: 'Sign in — SwiftDesk', description: 'Sign in to your SwiftDesk restaurant workspace.', path: '/login' });
@@ -18,7 +19,11 @@ function LoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [otpStep, setOtpStep] = useState(null);
+  const [otpError, setOtpError] = useState('');
+  const [otpVerified, setOtpVerified] = useState(false);
   const [resending, setResending] = useState(false);
+
+  const emailSuggestion = useMemo(() => getEmailSuggestion(email), [email]);
 
   function goAfterAuth(data) {
     toast.success(`Welcome back, ${data.user.name}!`);
@@ -54,12 +59,14 @@ function LoginPage() {
   }
 
   async function handleVerifyOtp(otp) {
+    setOtpError('');
     setLoading(true);
     try {
       const data = await verifyOtp(otpStep.email, otp);
-      goAfterAuth(data);
+      setOtpVerified(true);
+      setTimeout(() => goAfterAuth(data), 450);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Invalid verification code.');
+      setOtpError(err.response?.data?.message || 'Invalid verification code.');
     } finally {
       setLoading(false);
     }
@@ -96,9 +103,14 @@ function LoginPage() {
               devOtp={otpStep.devOtp}
               loading={loading}
               resending={resending}
+              errorText={otpError}
+              verified={otpVerified}
               onVerify={handleVerifyOtp}
               onResend={handleResendOtp}
-              onBack={() => setOtpStep(null)}
+              onBack={() => {
+                setOtpStep(null);
+                setOtpError('');
+              }}
               backLabel="Back to login"
             />
           ) : (
@@ -114,12 +126,26 @@ function LoginPage() {
                 <input
                   type="email"
                   required
-                  className="sd-input pl-10"
+                  className={`sd-input pl-10 ${emailSuggestion ? '!border-amber-400' : ''}`}
                   placeholder="owner@yourrestaurant.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
+              {emailSuggestion && (
+                <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs text-amber-900">
+                  <span>
+                    Did you mean <strong>{emailSuggestion.suggestedEmail}</strong>?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setEmail(emailSuggestion.suggestedEmail)}
+                    className="font-bold text-blue-700 hover:underline whitespace-nowrap"
+                  >
+                    Fix it
+                  </button>
+                </div>
+              )}
             </div>
 
             <div>

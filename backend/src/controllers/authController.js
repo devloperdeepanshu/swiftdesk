@@ -7,7 +7,6 @@ const Subscription = require('../models/Subscription');
 const env = require('../config/env');
 const { signUserToken } = require('../utils/jwt');
 const { generateUniqueSlug, generateSecureToken, hashToken } = require('../utils/generators');
-const { isValidEmail, sanitizeString } = require('../middleware/validate');
 const { logAudit } = require('../utils/audit');
 const { createAndEmitNotification } = require('../utils/notifications');
 const {
@@ -15,6 +14,13 @@ const {
   sendVerificationOtpEmail,
   sendPasswordResetEmail,
 } = require('../utils/mailer');
+const {
+  isValidEmail,
+  getEmailSuggestion,
+  isValidPhone,
+  verifyEmailDomainHasMx,
+  sanitizeString,
+} = require('../middleware/validate');
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
@@ -159,17 +165,38 @@ async function register(req, res, next) {
     const password = String(req.body.password || '');
     const selectedPlanCode = String(req.body.planCode || 'growth').trim().toLowerCase();
 
-    if (!ownerName || !businessName) {
-      return res.status(400).json({ success: false, message: 'Owner name and restaurant name are required.' });
+    if (!ownerName || ownerName.length < 2 || !businessName || businessName.length < 2) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid owner name and restaurant name (min 2 characters).' });
     }
     if (!isValidEmail(email)) {
       return res.status(400).json({ success: false, message: 'Please provide a valid email address.' });
+    }
+    const suggestion = getEmailSuggestion(email);
+    if (suggestion) {
+      return res.status(400).json({
+        success: false,
+        code: 'EMAIL_TYPO',
+        suggestedEmail: suggestion.suggestedEmail,
+        message: `Did you mean ${suggestion.suggestedEmail}? Please fix your email address before we send an OTP.`,
+      });
+    }
+    if (!isValidPhone(phone)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid phone number (10 to 15 digits).' });
     }
     if (password.length < 8) {
       return res.status(400).json({ success: false, message: 'Password must be at least 8 characters long.' });
     }
     if (req.body.confirmPassword !== undefined && String(req.body.confirmPassword) !== password) {
       return res.status(400).json({ success: false, message: 'Passwords do not match.' });
+    }
+
+    const mxCheck = await verifyEmailDomainHasMx(email);
+    if (!mxCheck.ok) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_EMAIL_DOMAIN',
+        message: `The email domain "${email.split('@')[1]}" cannot receive emails. Please double-check your email address.`,
+      });
     }
 
     const existingUser = await User.findOne({ email }).select('+emailOtpLastSentAt');
@@ -193,7 +220,11 @@ async function register(req, res, next) {
           },
         });
       }
-      return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
+      return res.status(409).json({
+        success: false,
+        code: 'EMAIL_EXISTS',
+        message: 'An account with this email already exists. Please sign in instead.',
+      });
     }
 
     const slug = await generateUniqueSlug(businessName);
