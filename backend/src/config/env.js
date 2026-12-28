@@ -51,6 +51,7 @@ const env = {
   cloudinaryApiKey: (process.env.CLOUDINARY_API_KEY || '').trim(),
   cloudinaryApiSecret: (process.env.CLOUDINARY_API_SECRET || '').trim(),
   cloudinaryUrl: (process.env.CLOUDINARY_URL || '').trim(),
+  brevoApiKey: (process.env.BREVO_API_KEY || '').trim(),
   resendApiKey: (process.env.RESEND_API_KEY || '').trim(),
   smtpHost: (process.env.SMTP_HOST || '').trim(),
   smtpPort: parseInt(process.env.SMTP_PORT || '587', 10),

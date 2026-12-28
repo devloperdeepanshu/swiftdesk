@@ -46,12 +46,31 @@ async function issueAndSendOtp(user, businessName) {
 
   let devOtp = null;
   if (isEmailConfigured()) {
-    await sendVerificationOtpEmail({
-      to: user.email,
-      name: user.name,
-      otp,
-      businessName,
-    });
+    try {
+      await sendVerificationOtpEmail({
+        to: user.email,
+        name: user.name,
+        otp,
+        businessName,
+      });
+    } catch (mailErr) {
+      const code = mailErr?.code || '';
+      const isTimeout =
+        code === 'ETIMEDOUT' ||
+        code === 'ESOCKET' ||
+        code === 'ECONNREFUSED' ||
+        code === 'ENETUNREACH' ||
+        /timeout|timed out/i.test(mailErr?.message || '');
+      console.error('OTP email delivery failed:', code || mailErr?.name, mailErr?.message);
+      const err = new Error(
+        isTimeout
+          ? 'Email server timed out (Render free tier blocks SMTP ports 587/465). Please set BREVO_API_KEY (free 300 emails/day over HTTPS) or RESEND_API_KEY in server env vars.'
+          : 'Could not send verification email right now. Please check email settings or try again.'
+      );
+      err.statusCode = 502;
+      err.code = 'EMAIL_DELIVERY_FAILED';
+      throw err;
+    }
   } else if (!env.isProd) {
     devOtp = otp;
   }

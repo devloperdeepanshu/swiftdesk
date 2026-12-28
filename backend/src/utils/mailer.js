@@ -4,6 +4,10 @@ const env = require('../config/env');
 
 let cachedTransporter = null;
 
+function isBrevoConfigured() {
+  return Boolean(env.brevoApiKey);
+}
+
 function isResendConfigured() {
   return Boolean(env.resendApiKey);
 }
@@ -13,45 +17,59 @@ function isSmtpConfigured() {
 }
 
 function isEmailConfigured() {
-  return isResendConfigured() || isSmtpConfigured();
+  return isBrevoConfigured() || isResendConfigured() || isSmtpConfigured();
+}
+
+function parseFromHeader(raw) {
+  const str = String(raw || '').trim();
+  const match = str.match(/^(.*?)<([^>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].trim().replace(/^["']|["']$/g, '') || 'SwiftDesk',
+      email: match[2].trim(),
+    };
+  }
+  return { name: 'SwiftDesk', email: str || env.smtpUser || 'noreply@swiftdesk.in' };
 }
 
 function getTransporter() {
   if (cachedTransporter) return cachedTransporter;
+  const timeoutOpts = {
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
+  };
   if (env.smtpHost) {
     cachedTransporter = nodemailer.createTransport({
       host: env.smtpHost,
       port: env.smtpPort || 587,
       secure: env.smtpSecure || env.smtpPort === 465,
       auth: { user: env.smtpUser, pass: env.smtpPass },
+      ...timeoutOpts,
     });
   } else {
     cachedTransporter = nodemailer.createTransport({
       service: 'gmail',
       auth: { user: env.smtpUser, pass: env.smtpPass },
+      ...timeoutOpts,
     });
   }
   return cachedTransporter;
 }
 
-function sendViaResend({ to, subject, html, text }) {
+function httpsJsonPost({ hostname, path, headers, payload }) {
   return new Promise((resolve, reject) => {
-    const payload = JSON.stringify({
-      from: env.emailFrom,
-      to: Array.isArray(to) ? to : [to],
-      subject,
-      html,
-      text,
-    });
+    const body = JSON.stringify(payload);
     const req = https.request(
       {
-        hostname: 'api.resend.com',
-        path: '/emails',
+        hostname,
+        path,
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${env.resendApiKey}`,
           'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(payload),
+          Accept: 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+          ...headers,
         },
         timeout: 12000,
       },
@@ -60,22 +78,70 @@ function sendViaResend({ to, subject, html, text }) {
         res.on('data', (chunk) => { data += chunk; });
         res.on('end', () => {
           if (res.statusCode >= 200 && res.statusCode < 300) {
-            return resolve({ provider: 'resend' });
+            return resolve({ statusCode: res.statusCode });
           }
-          const err = new Error(`Email delivery failed (HTTP ${res.statusCode})`);
+          const err = new Error(`Email delivery failed (HTTP ${res.statusCode}): ${data.slice(0, 180)}`);
           err.statusCode = 502;
+          err.code = 'EMAIL_DELIVERY_FAILED';
           return reject(err);
         });
       }
     );
-    req.on('error', reject);
-    req.on('timeout', () => { req.destroy(); reject(new Error('Email request timed out')); });
-    req.write(payload);
+    req.on('error', (err) => {
+      err.statusCode = 502;
+      err.code = err.code || 'EMAIL_DELIVERY_FAILED';
+      reject(err);
+    });
+    req.on('timeout', () => {
+      req.destroy();
+      const err = new Error('Email request timed out.');
+      err.statusCode = 502;
+      err.code = 'ETIMEDOUT';
+      reject(err);
+    });
+    req.write(body);
     req.end();
   });
 }
 
+async function sendViaBrevo({ to, subject, html, text }) {
+  const sender = parseFromHeader(env.emailFrom);
+  const recipients = (Array.isArray(to) ? to : [to]).map((email) => ({ email }));
+  await httpsJsonPost({
+    hostname: 'api.brevo.com',
+    path: '/v3/smtp/email',
+    headers: { 'api-key': env.brevoApiKey },
+    payload: {
+      sender,
+      to: recipients,
+      subject,
+      htmlContent: html,
+      textContent: text,
+    },
+  });
+  return { provider: 'brevo' };
+}
+
+async function sendViaResend({ to, subject, html, text }) {
+  await httpsJsonPost({
+    hostname: 'api.resend.com',
+    path: '/emails',
+    headers: { Authorization: `Bearer ${env.resendApiKey}` },
+    payload: {
+      from: env.emailFrom,
+      to: Array.isArray(to) ? to : [to],
+      subject,
+      html,
+      text,
+    },
+  });
+  return { provider: 'resend' };
+}
+
 async function sendEmail({ to, subject, html, text }) {
+  if (isBrevoConfigured()) {
+    return sendViaBrevo({ to, subject, html, text });
+  }
   if (isResendConfigured()) {
     return sendViaResend({ to, subject, html, text });
   }
