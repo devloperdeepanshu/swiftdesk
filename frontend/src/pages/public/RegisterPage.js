@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Building2, Mail, Lock, User, Phone } from 'lucide-react';
+import { ArrowRight, Building2, Mail, Lock, User, Phone, Eye, EyeOff } from 'lucide-react';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
 import EmailOtpCard from '../../components/common/EmailOtpCard';
 import { useAuth } from '../../context/AuthContext';
@@ -21,8 +21,10 @@ function RegisterPage() {
     email: '',
     phone: '',
     password: '',
+    confirmPassword: '',
     planCode: initialPlan,
   });
+  const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [otpStep, setOtpStep] = useState(null);
   const [resending, setResending] = useState(false);
@@ -31,6 +33,10 @@ function RegisterPage() {
     e.preventDefault();
     if (form.password.length < 8) {
       toast.error('Password must be at least 8 characters long.');
+      return;
+    }
+    if (form.password !== form.confirmPassword) {
+      toast.error('Passwords do not match. Please enter the same password twice.');
       return;
     }
     setLoading(true);
@@ -163,20 +169,53 @@ function RegisterPage() {
               </div>
             </div>
 
-            <div className="sm:col-span-2">
+            <div>
               <label className="sd-label">Password *</label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   required
-                  type="password"
+                  type={showPw ? 'text' : 'password'}
                   minLength={8}
-                  className="sd-input pl-10"
+                  className="sd-input pl-10 pr-10"
                   placeholder="Minimum 8 characters"
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPw((s) => !s)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-900"
+                  aria-label="Toggle password visibility"
+                >
+                  {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
+            </div>
+
+            <div>
+              <label className="sd-label">Confirm Password *</label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  required
+                  type={showPw ? 'text' : 'password'}
+                  minLength={8}
+                  className={`sd-input pl-10 ${
+                    form.confirmPassword && form.password !== form.confirmPassword
+                      ? '!border-rose-400'
+                      : form.confirmPassword && form.password === form.confirmPassword
+                      ? '!border-emerald-400'
+                      : ''
+                  }`}
+                  placeholder="Re-enter password"
+                  value={form.confirmPassword}
+                  onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+                />
+              </div>
+              {form.confirmPassword && form.password !== form.confirmPassword && (
+                <p className="text-[11px] font-medium text-rose-600 mt-1">Passwords do not match.</p>
+              )}
             </div>
 
             <div className="sm:col-span-2">

@@ -142,6 +142,9 @@ async function register(req, res, next) {
     if (password.length < 8) {
       return res.status(400).json({ success: false, message: 'Password must be at least 8 characters long.' });
     }
+    if (req.body.confirmPassword !== undefined && String(req.body.confirmPassword) !== password) {
+      return res.status(400).json({ success: false, message: 'Passwords do not match.' });
+    }
 
     const existingUser = await User.findOne({ email }).select('+emailOtpLastSentAt');
     if (existingUser) {
