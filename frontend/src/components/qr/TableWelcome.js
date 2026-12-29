@@ -1,9 +1,9 @@
 import React, { useEffect } from 'react';
 
-/** Full-screen greeting after a scan; tap to skip. */
+/** Full-screen greeting after a scan; tap anywhere to open menu immediately. */
 function TableWelcome({ theme, name, table, text, onDone }) {
   useEffect(() => {
-    const id = setTimeout(onDone, 2800);
+    const id = setTimeout(onDone, 2400);
     return () => clearTimeout(id);
   }, [onDone]);
 
@@ -11,7 +11,12 @@ function TableWelcome({ theme, name, table, text, onDone }) {
     <button type="button" onClick={onDone} className={`qrw qrw-${theme}`} aria-label="Open menu">
       {theme === 'funky' &&
         ['🍕', '☕', '🍩', '🍟', '🥤', '🧁'].map((e, i) => (
-          <span key={e} className="qrw-float" style={{ left: `${8 + i * 16}%`, animationDelay: `${i * 0.15}s` }}>
+          <span
+            key={e}
+            className="qrw-float"
+            aria-hidden="true"
+            style={{ left: `${8 + i * 16}%`, animationDelay: `${i * 0.14}s` }}
+          >
             {e}
           </span>
         ))}
@@ -23,7 +28,7 @@ function TableWelcome({ theme, name, table, text, onDone }) {
           <span className="qrw-number">{table.tableNumber}</span>
         </span>
       )}
-      <span className="qrw-hint">tap to open menu</span>
+      <span className="qrw-hint">Tap anywhere to browse menu</span>
     </button>
   );
 }

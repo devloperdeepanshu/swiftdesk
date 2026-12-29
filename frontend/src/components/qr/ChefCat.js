@@ -3,7 +3,7 @@ import React from 'react';
 const CAPTIONS = {
   accepted: 'Billu chef got your order!',
   preparing: 'Billu chef is cooking your food…',
-  ready: 'Ready! Coming to you 🍽️',
+  ready: 'Hot & ready — coming to your table!',
   completed: 'Enjoy your meal!',
 };
 
@@ -12,8 +12,8 @@ function ChefCat({ status }) {
   if (!CAPTIONS[status]) return null;
   const cooking = status === 'accepted' || status === 'preparing';
   return (
-    <div className="bg-white rounded-3xl border border-orange-100 p-4 text-center">
-      <svg viewBox="0 0 220 170" className="w-56 mx-auto" role="img" aria-label={CAPTIONS[status]}>
+    <div className="qrm-card rounded-3xl p-4 text-center">
+      <svg viewBox="0 0 220 170" className="w-52 mx-auto" role="img" aria-label={CAPTIONS[status]}>
         <g className="chef-bob">
           <path d="M55 165 Q55 105 95 105 Q135 105 135 165 Z" fill="#f59e0b" />
           <path d="M74 120 h42 v45 h-42 z" fill="#fff" stroke="#e2e8f0" />
@@ -38,7 +38,16 @@ function ChefCat({ status }) {
             <path d="M132 122 h56 l-6 34 q-22 10 -44 0 z" fill="#475569" />
             <rect x="127" y="117" width="66" height="8" rx="4" fill="#334155" />
             {[145, 162, 178].map((x, i) => (
-              <path key={x} className="chef-steam" style={{ animationDelay: `${i * 0.4}s` }} d={`M${x} 112 q-7 -9 0 -18 q7 -9 0 -18`} stroke="#cbd5e1" strokeWidth="4" fill="none" strokeLinecap="round" />
+              <path
+                key={x}
+                className="chef-steam"
+                style={{ animationDelay: `${i * 0.4}s` }}
+                d={`M${x} 112 q-7 -9 0 -18 q7 -9 0 -18`}
+                stroke="#cbd5e1"
+                strokeWidth="4"
+                fill="none"
+                strokeLinecap="round"
+              />
             ))}
           </>
         )}
@@ -56,7 +65,9 @@ function ChefCat({ status }) {
             </text>
           ))}
       </svg>
-      <p className="text-sm font-extrabold text-slate-800 mt-1">{CAPTIONS[status]}</p>
+      <p className="text-sm font-extrabold mt-1" style={{ color: 'var(--qrm-ink)' }}>
+        {CAPTIONS[status]}
+      </p>
     </div>
   );
 }

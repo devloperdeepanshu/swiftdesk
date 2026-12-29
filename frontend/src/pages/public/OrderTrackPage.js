@@ -1,22 +1,31 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Clock, ChefHat, BellRing, Sparkles } from 'lucide-react';
+import { CheckCircle2, Clock, ChefHat, BellRing, Sparkles, Plus, MapPin, Star } from 'lucide-react';
 import api from '../../services/api';
 import { createSocket } from '../../services/socket';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
 import LoadingScreen from '../../components/common/LoadingScreen';
-import StatusBadge from '../../components/common/StatusBadge';
 import { formatDateTime, formatMoney } from '../../utils/format';
+import { buildQrThemeVars, resolveQrTheme } from '../../utils/qrTheme';
 import ChefCat from '../../components/qr/ChefCat';
 import '../../components/qr/qr.css';
 
 const STEPS = [
-  { key: 'pending', label: 'Order Received', icon: Clock },
-  { key: 'accepted', label: 'Accepted by Kitchen', icon: CheckCircle2 },
-  { key: 'preparing', label: 'Cooking Fresh Now', icon: ChefHat },
-  { key: 'ready', label: 'Ready to Serve!', icon: BellRing },
-  { key: 'completed', label: 'Completed', icon: Sparkles },
+  { key: 'pending', label: 'Order Received', sub: 'Sent straight to the kitchen', icon: Clock },
+  { key: 'accepted', label: 'Accepted by Kitchen', sub: 'Chef has confirmed your order', icon: CheckCircle2 },
+  { key: 'preparing', label: 'Cooking Fresh Now', sub: 'Being prepared right now', icon: ChefHat },
+  { key: 'ready', label: 'Ready to Serve!', sub: 'On the way to your table', icon: BellRing },
+  { key: 'completed', label: 'Served & Completed', sub: 'Hope you enjoyed every bite', icon: Sparkles },
 ];
+
+const STATUS_LABELS = {
+  pending: 'Received',
+  accepted: 'Accepted',
+  preparing: 'Preparing',
+  ready: 'Ready!',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
 
 function OrderTrackPage() {
   const { trackingToken } = useParams();
@@ -42,7 +51,6 @@ function OrderTrackPage() {
 
   useEffect(() => {
     load();
-    // Phones pause sockets when the screen locks, so refresh on return.
     const onVisible = () => document.visibilityState === 'visible' && load();
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
@@ -78,108 +86,221 @@ function OrderTrackPage() {
 
   if (!order) {
     return (
-      <div className="sd-light min-h-screen flex flex-col items-center justify-center p-6 text-center">
+      <div
+        className="qrm-root flex flex-col items-center justify-center p-6 text-center"
+        style={buildQrThemeVars(null, 'classic')}
+      >
         <SwiftDeskLogo size="md" stacked theme="light" />
-        <h1 className="text-xl font-extrabold text-slate-900 mt-6">Order Not Found</h1>
-        <p className="text-sm text-slate-500 mt-2">{error}</p>
+        <h1 className="qrm-heading text-xl font-extrabold mt-6">Order Not Found</h1>
+        <p className="text-sm mt-2 max-w-sm" style={{ color: 'var(--qrm-muted)' }}>
+          {error}
+        </p>
       </div>
     );
   }
 
+  const themeName = resolveQrTheme(order.restaurant);
+  const themeVars = buildQrThemeVars(order.restaurant, themeName);
+  const isDarkTheme = themeName === 'luxury';
   const sym = order.restaurant?.currencySymbol || '₹';
   const currentIdx = STEPS.findIndex((s) => s.key === order.status);
+  const isCancelled = order.status === 'cancelled';
 
   return (
-    <div className="sd-light min-h-screen px-4 py-8">
-      <div className="max-w-lg mx-auto space-y-5">
-        <div className="flex justify-center">
-          <SwiftDeskLogo size="sm" theme="light" />
+    <div className={`qrm-root qrm-theme-${themeName} px-4 py-6 pb-16`} style={themeVars}>
+      <div className="max-w-lg mx-auto space-y-4">
+        <div className="flex items-center justify-between">
+          <SwiftDeskLogo size="xs" theme={isDarkTheme ? 'dark' : 'light'} />
+          {menuToken && (
+            <Link
+              to={`/m/${menuToken}?menu=1`}
+              className="qrm-btn-soft qrm-focus px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" /> Order more
+            </Link>
+          )}
         </div>
 
         <ChefCat status={order.status} />
 
-        {order.status === 'completed' && (
-          <div className="bg-white rounded-3xl border border-orange-100 p-4 text-center">
-            <p className="text-sm font-extrabold text-slate-900">How was the food?</p>
-            <div className="flex justify-center gap-1 mt-2">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" disabled={Boolean(order.rating)} onClick={() => rate(n)} aria-label={`${n} stars`} className={`text-4xl ${n <= (order.rating || 0) ? 'text-amber-500' : 'text-slate-300'}`}>
-                  ★
-                </button>
-              ))}
-            </div>
-            {ratingMessage && <p className="text-xs font-bold text-slate-500 mt-1">{ratingMessage}</p>}
-          </div>
-        )}
-
-        {menuToken && (
-          <Link to={`/m/${menuToken}?menu=1`} className="block text-center py-3 rounded-2xl bg-orange-500 text-white sd-keep-white text-sm font-extrabold">
-            + Order something more
-          </Link>
-        )}
-
-        <div className="bg-white rounded-3xl border border-orange-100 p-6 shadow-[0_8px_28px_rgba(15,23,42,0.06)]">
+        {/* Main Live Progress Card */}
+        <div className="qrm-card rounded-3xl p-5 sm:p-6 shadow-[0_8px_28px_rgba(15,23,42,0.06)]">
           <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold text-slate-500">{order.restaurant?.name}</p>
-              <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5">
-                {order.tableNumber ? `Table ${order.tableNumber}` : 'Your Order'}
+            <div className="min-w-0">
+              <p className="text-xs font-bold truncate" style={{ color: 'var(--qrm-muted)' }}>
+                {order.restaurant?.name}
+              </p>
+              <h1 className="qrm-heading text-2xl font-extrabold mt-0.5 flex items-center gap-2">
+                {order.tableNumber ? (
+                  <>
+                    <MapPin className="w-5 h-5 shrink-0" style={{ color: 'var(--qrm-accent-text)' }} />
+                    Table {order.tableNumber}
+                  </>
+                ) : (
+                  'Your Order'
+                )}
               </h1>
-              <p className="text-xs font-semibold text-slate-400 mt-0.5">#{order.orderNumber}</p>
+              <p className="text-xs font-semibold mt-1 tabular-nums" style={{ color: 'var(--qrm-muted)' }}>
+                Order #{order.orderNumber} · {formatDateTime(order.createdAt)}
+              </p>
             </div>
-            <StatusBadge status={order.status} />
+
+            <span
+              className="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold shrink-0"
+              style={
+                isCancelled
+                  ? { background: '#FEE2E2', color: '#991B1B', border: '1px solid #FCA5A5' }
+                  : {
+                      background: 'var(--qrm-accent-soft)',
+                      color: 'var(--qrm-accent-text)',
+                      border: '1px solid var(--qrm-accent-border)',
+                    }
+              }
+            >
+              {STATUS_LABELS[order.status] || order.status}
+            </span>
           </div>
 
-          <p className="text-xs text-slate-400 mt-2">Placed {formatDateTime(order.createdAt)}</p>
-
-          {order.status !== 'cancelled' ? (
-            <div className="mt-6 space-y-3">
+          {!isCancelled ? (
+            <div className="mt-6 space-y-2.5">
               {STEPS.map((step, idx) => {
                 const Icon = step.icon;
-                const done = idx <= currentIdx;
+                const done = idx < currentIdx;
                 const active = idx === currentIdx;
                 return (
                   <div
                     key={step.key}
-                    className={`flex items-center gap-3.5 p-3.5 rounded-2xl border-2 transition ${
+                    className="flex items-center gap-3.5 p-3.5 rounded-2xl transition"
+                    style={
                       active
-                        ? 'bg-blue-50 border-blue-500 text-blue-900'
+                        ? {
+                            background: 'var(--qrm-accent-soft)',
+                            border: '1.5px solid var(--qrm-accent)',
+                            color: 'var(--qrm-ink)',
+                          }
                         : done
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : 'bg-slate-50 border-slate-100 text-slate-400'
-                    }`}
+                        ? {
+                            background: 'var(--qrm-surface-soft)',
+                            border: '1px solid var(--qrm-border)',
+                            color: 'var(--qrm-ink-secondary)',
+                          }
+                        : {
+                            background: 'transparent',
+                            border: '1px dashed var(--qrm-border)',
+                            color: 'var(--qrm-muted)',
+                            opacity: 0.72,
+                          }
+                    }
                   >
-                    <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-blue-600 animate-pulse' : ''}`} />
-                    <span className="text-sm font-extrabold">{step.label}</span>
+                    <div
+                      className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                      style={
+                        active
+                          ? { background: 'var(--qrm-accent)', color: 'var(--qrm-accent-ink)' }
+                          : done
+                          ? { background: 'var(--qrm-surface)', color: 'var(--qrm-accent-text)' }
+                          : { background: 'var(--qrm-surface-soft)', color: 'var(--qrm-muted)' }
+                      }
+                    >
+                      <Icon className={`w-4 h-4 ${active ? 'animate-pulse' : ''}`} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold leading-tight">{step.label}</p>
+                      <p className="text-[11px] font-medium mt-0.5" style={{ color: 'var(--qrm-muted)' }}>
+                        {step.sub}
+                      </p>
+                    </div>
                   </div>
                 );
               })}
             </div>
           ) : (
-            <div className="mt-5 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-700">
-              This order was cancelled. Please ask restaurant staff for help.
+            <div
+              className="mt-5 p-4 rounded-2xl text-sm font-semibold"
+              style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B' }}
+            >
+              This order was cancelled. Please ask our staff for help.
             </div>
           )}
         </div>
 
-        <div className="bg-white rounded-3xl border border-orange-100 p-5 shadow-sm space-y-3">
-          <h2 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider">Order Summary</h2>
-          <div className="space-y-2 text-sm">
+        {/* Post-meal Star Rating Card */}
+        {order.status === 'completed' && (
+          <div className="qrm-card rounded-3xl p-5 text-center space-y-3">
+            <p className="qrm-heading text-base font-extrabold">How was your meal?</p>
+            <div className="flex justify-center gap-2">
+              {[1, 2, 3, 4, 5].map((n) => {
+                const filled = n <= (order.rating || 0);
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    disabled={Boolean(order.rating)}
+                    onClick={() => rate(n)}
+                    aria-label={`Rate ${n} star${n > 1 ? 's' : ''}`}
+                    className="qrm-focus w-11 h-11 rounded-2xl flex items-center justify-center transition active:scale-90 cursor-pointer disabled:cursor-default"
+                    style={{
+                      background: filled ? 'var(--qrm-offer-bg)' : 'var(--qrm-surface-soft)',
+                      border: `1.5px solid ${filled ? 'var(--qrm-offer-border)' : 'var(--qrm-border)'}`,
+                    }}
+                  >
+                    <Star
+                      className="w-5 h-5"
+                      fill={filled ? '#d97706' : 'none'}
+                      stroke={filled ? '#d97706' : 'var(--qrm-muted)'}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+            {ratingMessage && (
+              <p className="text-xs font-bold" style={{ color: 'var(--qrm-accent-text)' }}>
+                {ratingMessage}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Order Summary Receipt Card */}
+        <div className="qrm-card rounded-3xl p-5 space-y-3">
+          <h2
+            className="text-xs font-extrabold uppercase tracking-wider"
+            style={{ color: 'var(--qrm-muted)' }}
+          >
+            Order Summary
+          </h2>
+          <div className="space-y-2.5 text-sm">
             {(order.items || []).map((item, idx) => (
-              <div key={idx} className="flex justify-between gap-2 text-slate-700">
-                <span className="font-semibold">
+              <div key={idx} className="flex justify-between gap-3">
+                <span className="font-semibold" style={{ color: 'var(--qrm-ink-secondary)' }}>
                   {item.quantity}× {item.name}
                   {item.variantName ? ` (${item.variantName})` : ''}
                 </span>
-                <span className="font-extrabold text-slate-900">{formatMoney(item.lineTotal, sym)}</span>
+                <span className="font-extrabold tabular-nums shrink-0" style={{ color: 'var(--qrm-ink)' }}>
+                  {formatMoney(item.lineTotal, sym)}
+                </span>
               </div>
             ))}
           </div>
-          <div className="border-t border-slate-100 pt-3 flex justify-between text-base font-extrabold text-slate-900">
+          <div
+            className="pt-3 flex justify-between text-base font-extrabold"
+            style={{ borderTop: '1px solid var(--qrm-border)', color: 'var(--qrm-ink)' }}
+          >
             <span>Total</span>
-            <span className="text-emerald-600">{formatMoney(order.grandTotal, sym)}</span>
+            <span className="tabular-nums" style={{ color: 'var(--qrm-accent-text)' }}>
+              {formatMoney(order.grandTotal, sym)}
+            </span>
           </div>
         </div>
+
+        {menuToken && (
+          <Link
+            to={`/m/${menuToken}?menu=1`}
+            className="qrm-btn-accent qrm-focus w-full min-h-[50px] rounded-2xl text-sm font-extrabold flex items-center justify-center gap-2 shadow-md"
+          >
+            <Plus className="w-4 h-4" /> Order Something More
+          </Link>
+        )}
       </div>
     </div>
   );

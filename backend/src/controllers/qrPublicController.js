@@ -277,7 +277,7 @@ async function trackPublicOrder(req, res, next) {
     }
 
     const restaurant = await Restaurant.findById(order.restaurantId)
-      .select('name logo currencySymbol phone')
+      .select('name logo currencySymbol phone businessType menuTheme')
       .lean();
 
     return res.json({
