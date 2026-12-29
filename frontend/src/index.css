@@ -263,6 +263,11 @@ body:has(.sd-light) {
     background: white !important;
     color: black !important;
     box-shadow: none !important;
+    padding: 4mm !important;
+  }
+  #swiftdesk-printable-receipt[data-paper-width='58'] {
+    width: 58mm;
+    font-size: 10px !important;
   }
 }
 

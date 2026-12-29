@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Save, Upload } from 'lucide-react';
+import { Save, Upload, Printer } from 'lucide-react';
+import ThermalPrinterModal from '../../components/pos/ThermalPrinterModal';
 import api, { resolveAssetUrl } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -9,6 +10,7 @@ function SettingsPage() {
   const { restaurant, setRestaurant } = useAuth();
   const toast = useToast();
   const [saving, setSaving] = useState(false);
+  const [printerOpen, setPrinterOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   const [form, setForm] = useState({
@@ -261,12 +263,25 @@ function SettingsPage() {
           <OffersEditor offers={form.offers} onChange={(offers) => setForm({ ...form, offers })} />
         </div>
 
+        <div className="pt-4 border-t border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-slate-900">Thermal Receipt Printer (Bluetooth / COM)</p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Connect a 58mm or 80mm thermal printer via Windows COM port, USB Serial, or Bluetooth for 1-tap billing.
+            </p>
+          </div>
+          <button type="button" onClick={() => setPrinterOpen(true)} className="sd-btn-secondary shrink-0">
+            <Printer className="w-4 h-4" /> Configure Printer
+          </button>
+        </div>
+
         <div className="flex justify-end pt-4 border-t border-subtle">
           <button type="submit" disabled={saving} className="sd-btn-primary">
             <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Settings'}
           </button>
         </div>
       </form>
+      <ThermalPrinterModal open={printerOpen} onClose={() => setPrinterOpen(false)} restaurant={restaurant} />
     </div>
   );
 }
