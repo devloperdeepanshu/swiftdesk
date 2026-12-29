@@ -1,6 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ShoppingBag, Plus, Minus, Search, UtensilsCrossed, CheckCircle2, MapPin, SlidersHorizontal, Sparkles, BellRing, GlassWater, Receipt } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ShoppingBag,
+  Plus,
+  Minus,
+  Search,
+  UtensilsCrossed,
+  CheckCircle2,
+  MapPin,
+  Sparkles,
+  BellRing,
+  GlassWater,
+  Receipt,
+  Flame,
+  Gift,
+  List,
+  X,
+  Clock,
+} from 'lucide-react';
 import api, { resolveAssetUrl } from '../../services/api';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
 import LoadingScreen from '../../components/common/LoadingScreen';
@@ -23,7 +41,6 @@ function resolveTheme(restaurant) {
   return 'classic';
 }
 
-// Storage can be blocked in private tabs; the menu must still work without it.
 function readStore(key, fallback) {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? fallback;
@@ -39,6 +56,32 @@ function writeStore(key, value) {
   }
 }
 
+function FoodBadge({ foodType }) {
+  if (foodType === 'beverage') {
+    return (
+      <span
+        aria-label="Beverage"
+        className="w-4 h-4 rounded-[4px] border border-sky-500 flex items-center justify-center shrink-0"
+      >
+        <span className="w-2 h-2 rounded-full bg-sky-500" />
+      </span>
+    );
+  }
+  const isNonVeg = foodType === 'non_veg';
+  return (
+    <span
+      aria-label={isNonVeg ? 'Non-vegetarian' : 'Vegetarian'}
+      className={`w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 ${
+        isNonVeg ? 'border-rose-600' : 'border-emerald-600'
+      }`}
+    >
+      <span
+        className={`w-2 h-2 rounded-full ${isNonVeg ? 'bg-rose-600' : 'bg-emerald-600'}`}
+      />
+    </span>
+  );
+}
+
 function QrMenuPage() {
   const { qrToken } = useParams();
   const navigate = useNavigate();
@@ -51,7 +94,9 @@ function QrMenuPage() {
   const [categories, setCategories] = useState([]);
   const [items, setItems] = useState([]);
   const [activeCategory, setActiveCategory] = useState('all');
+  const [dietFilter, setDietFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [menuSheetOpen, setMenuSheetOpen] = useState(false);
 
   const cartStoreKey = `sd_cart_${qrToken}`;
   const [cart, setCart] = useState(() => readStore(cartStoreKey, []));
@@ -60,12 +105,12 @@ function QrMenuPage() {
   const [comboPrefs, setComboPrefs] = useState({ people: 2, budgetPerHead: 250, vegOnly: false });
   const [combo, setCombo] = useState(null);
   const lastOrder = readStore(`sd_last_${qrToken}`, null);
-  // One key per cart, so a retry after a lost response cannot create a second order.
   const orderKey = useRef('');
   const lastAdd = useRef({});
   const [searchParams] = useSearchParams();
   const [welcome, setWelcome] = useState(false);
   const closeWelcome = useCallback(() => setWelcome(false), []);
+  const [viewingItem, setViewingItem] = useState(null);
   const [customizing, setCustomizing] = useState(null);
   const [selectedVariant, setSelectedVariant] = useState('');
   const [selectedAddons, setSelectedAddons] = useState([]);
@@ -96,7 +141,6 @@ function QrMenuPage() {
         const preview = searchParams.get('preview') === '1';
         setWelcome(preview || (!seen && d.restaurant.menuTheme?.showWelcome !== false));
         setOrderingEnabled(d.orderingEnabled !== false);
-        // Drop saved cart lines whose dish, size or price has changed since.
         setCart((prev) =>
           prev.filter((c) => {
             const item = (d.items || []).find((i) => i._id === c.menuItemId);
@@ -113,7 +157,6 @@ function QrMenuPage() {
       .finally(() => setLoading(false));
   }, [qrToken, searchParams]);
 
-  // Scanning again while an order is cooking shows its progress instead of the menu.
   useEffect(() => {
     const last = readStore(`sd_last_${qrToken}`, null);
     if (searchParams.get('menu') === '1' || !last || Date.now() - last.at > 4 * 60 * 60 * 1000) return;
@@ -132,19 +175,44 @@ function QrMenuPage() {
     orderKey.current = '';
   }, [cart, cartStoreKey]);
 
+  const popularItems = useMemo(() => items.filter((i) => i.isPopular), [items]);
+
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
       const catMatch = activeCategory === 'all' || String(item.categoryId) === String(activeCategory);
+      const dietMatch =
+        dietFilter === 'all'
+          ? true
+          : dietFilter === 'popular'
+          ? Boolean(item.isPopular)
+          : item.foodType === dietFilter;
       const q = search.trim().toLowerCase();
       const qMatch =
         !q || item.name.toLowerCase().includes(q) || (item.description || '').toLowerCase().includes(q);
-      return catMatch && qMatch;
+      return catMatch && dietMatch && qMatch;
     });
-  }, [items, activeCategory, search]);
+  }, [items, activeCategory, dietFilter, search]);
+
+  const groupedSections = useMemo(() => {
+    const catMap = new Map();
+    for (const c of categories) {
+      catMap.set(String(c._id), { id: String(c._id), name: c.name, items: [] });
+    }
+    const uncategorized = { id: 'other', name: 'More Dishes', items: [] };
+
+    for (const item of filteredItems) {
+      const key = String(item.categoryId || '');
+      if (catMap.has(key)) catMap.get(key).items.push(item);
+      else uncategorized.items.push(item);
+    }
+
+    const result = Array.from(catMap.values()).filter((s) => s.items.length > 0);
+    if (uncategorized.items.length > 0) result.push(uncategorized);
+    return result;
+  }, [categories, filteredItems]);
 
   const sym = restaurant?.currencySymbol || '₹';
 
-  // Instant one-tap add to cart!
   function addToCart(item, variantName = '', addons = []) {
     const vObj = variantName ? (item.variants || []).find((v) => v.name === variantName) : null;
     const unitPrice = vObj ? Number(vObj.price) : Number(item.price);
@@ -154,31 +222,29 @@ function QrMenuPage() {
 
     setCart((prev) => {
       const existing = prev.find((c) => c.key === key);
-      if (existing) {
-        return prev; // already in the cart; quantity changes only through +
-      }
+      if (existing) return prev;
       return [
         ...prev,
         { key, menuItemId: item._id, name: item.name, variantName, unitPrice, addons, addonsTotal, quantity: 1 },
       ];
     });
     setCustomizing(null);
+    setViewingItem(null);
   }
 
   function openOptions(item) {
+    setViewingItem(null);
     setCustomizing(item);
     setSelectedVariant(sizeOptions(item)[0]?.value || '');
     setSelectedAddons([]);
   }
 
-  // One tap adds one. More of the same only through the + button.
   function handleAdd(item) {
     if (item.variants?.length) openOptions(item);
     else if (getItemQty(item._id) === 0) addToCart(item);
   }
 
   function handlePlus(item) {
-    // The + appears where ADD was, so ignore the second half of an accidental double tap.
     if (Date.now() - (lastAdd.current[item._id] || 0) < 700) return;
     const line = [...cart].reverse().find((c) => c.menuItemId === item._id);
     if (line) updateQty(line.key, 1);
@@ -265,246 +331,536 @@ function QrMenuPage() {
     }
   }
 
+  function jumpToCategory(catId) {
+    setActiveCategory('all');
+    setMenuSheetOpen(false);
+    setTimeout(() => {
+      const el = document.getElementById(`qr-sec-${catId}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }
+
   if (loading) return <LoadingScreen label="Opening menu..." />;
 
   if (error || !restaurant) {
     return (
       <div className="sd-light min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <SwiftDeskLogo size="md" stacked theme="light" />
-        <h1 className="text-xl font-extrabold text-slate-900 mt-6">Menu Unavailable</h1>
+        <h1 className="text-xl font-bold text-slate-900 mt-6">Menu Unavailable</h1>
         <p className="text-sm text-slate-500 mt-2 max-w-sm">{error}</p>
       </div>
     );
   }
 
+  const themeName = resolveTheme(restaurant);
+  const showPopularRow =
+    popularItems.length > 0 && activeCategory === 'all' && dietFilter === 'all' && !search.trim();
+
   return (
     <div
-      className={`sd-light qr-${resolveTheme(restaurant)} min-h-screen pb-28${restaurant.menuTheme?.accentColor ? ' qr-accent' : ''}`}
+      className={`sd-light qr-${themeName} min-h-screen pb-32${restaurant.menuTheme?.accentColor ? ' qr-accent' : ''}`}
       style={{ '--qr-accent': restaurant.menuTheme?.accentColor || undefined }}
     >
       {welcome && (
         <TableWelcome
-          theme={resolveTheme(restaurant)}
+          theme={themeName}
           name={restaurant.name}
           table={table}
           text={restaurant.menuTheme?.welcomeText}
           onDone={closeWelcome}
         />
       )}
-      {/* Friendly Warm Header */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xl border-b border-orange-100 shadow-sm">
-        <div className="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            {restaurant.logo ? (
-              <img src={resolveAssetUrl(restaurant.logo)} alt={restaurant.name} className="w-11 h-11 rounded-2xl object-cover border border-orange-100" />
-            ) : (
-              <div className="w-11 h-11 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
-                <UtensilsCrossed className="w-5 h-5" />
-              </div>
-            )}
-            <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">{restaurant.name}</h1>
-              <div className="flex items-center gap-2 text-xs text-slate-500 font-semibold">
-                {table ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                    <MapPin className="w-3 h-3" /> Table {table.tableNumber}
-                  </span>
-                ) : (
-                  <span>Digital Menu</span>
-                )}
+
+      {/* Calm Boutique Top Identity Card */}
+      <div className="qr-hero-band border-b border-slate-200/80 bg-white">
+        <div className="max-w-2xl mx-auto px-4 pt-5 pb-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3.5 min-w-0">
+              {restaurant.logo ? (
+                <img
+                  src={resolveAssetUrl(restaurant.logo)}
+                  alt={restaurant.name}
+                  className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shadow-sm shrink-0"
+                />
+              ) : (
+                <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                  <UtensilsCrossed className="w-6 h-6" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 truncate">
+                  {restaurant.name}
+                </h1>
+                <div className="flex flex-wrap items-center gap-2 mt-1">
+                  {table ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-semibold">
+                      <MapPin className="w-3 h-3" /> Table {table.tableNumber}
+                    </span>
+                  ) : (
+                    <span className="text-xs font-medium text-slate-500">Digital Menu</span>
+                  )}
+                  {restaurant.businessType && (
+                    <span className="text-xs text-slate-500">{restaurant.businessType}</span>
+                  )}
+                </div>
               </div>
             </div>
+            <SwiftDeskLogo size="xs" iconOnly theme="light" />
           </div>
-          <SwiftDeskLogo size="xs" iconOnly theme="light" />
-        </div>
 
-        <div className="max-w-3xl mx-auto px-4 pb-3 space-y-2.5">
+          {table && orderingEnabled && (
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {[
+                ['waiter', 'Call waiter', BellRing],
+                ['water', 'Water', GlassWater],
+                ['bill', 'Get bill', Receipt],
+              ].map(([type, label, Icon]) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => callStaff(type)}
+                  className="py-2 px-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 active:scale-[0.97] transition"
+                >
+                  <Icon className="w-3.5 h-3.5 text-slate-600" />
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Sticky Clean Search + Dietary Filters */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+        <div className="max-w-2xl mx-auto px-4 py-2.5 space-y-2.5">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
-              className="sd-input pl-10 !py-2.5"
-              placeholder="Search food or drinks..."
+              className="sd-input pl-10 !py-2.5 !rounded-xl !bg-slate-50/90 !border-slate-200 focus:!bg-white"
+              placeholder={`Search in ${restaurant.name}...`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-          </div>
-          <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-            <button
-              type="button"
-              onClick={() => setActiveCategory('all')}
-              className={`px-4 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap border transition ${
-                activeCategory === 'all'
-                  ? 'bg-orange-500 border-orange-500 text-white sd-keep-white'
-                  : 'bg-orange-50 border-orange-100 text-slate-700'
-              }`}
-            >
-              All Dishes
-            </button>
-            {categories.map((cat) => (
+            {search && (
               <button
-                key={cat._id}
                 type="button"
-                onClick={() => setActiveCategory(cat._id)}
-                className={`px-4 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap border transition ${
-                  activeCategory === cat._id
-                    ? 'bg-orange-500 border-orange-500 text-white sd-keep-white'
-                    : 'bg-orange-50 border-orange-100 text-slate-700'
-                }`}
+                onClick={() => setSearch('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                aria-label="Clear search"
               >
-                {cat.name}
+                <X className="w-4 h-4" />
               </button>
-            ))}
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar">
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'veg', label: 'Veg', dot: 'bg-emerald-600' },
+              { id: 'non_veg', label: 'Non-Veg', dot: 'bg-rose-600' },
+              { id: 'beverage', label: 'Drinks', dot: 'bg-sky-500' },
+              ...(popularItems.length > 0 ? [{ id: 'popular', label: 'Bestsellers', flame: true }] : []),
+            ].map((f) => {
+              const active = dietFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setDietFilter(f.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition active:scale-[0.97] ${
+                    active
+                      ? 'bg-slate-900 border-slate-900 text-white'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                  }`}
+                >
+                  {f.dot && (
+                    <span className={`w-2 h-2 rounded-full ${active ? 'bg-white' : f.dot}`} />
+                  )}
+                  {f.flame && <Flame className={`w-3.5 h-3.5 ${active ? 'text-white' : 'text-amber-500'}`} />}
+                  {f.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </header>
 
-      {/* Cute Easy Dish Cards */}
-      <main className="max-w-3xl mx-auto px-4 py-5 space-y-3">
+      <main className="max-w-2xl mx-auto px-4 pt-4 space-y-6">
         {!orderingEnabled && (
-          <div className="rounded-3xl bg-amber-50 border border-amber-200 p-4 text-sm font-bold text-amber-800">
-            Online ordering is paused. Please order with the staff.
+          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-sm font-semibold text-amber-900">
+            Online ordering is paused right now. Please order with our staff.
           </div>
         )}
-        {(restaurant.offers || []).map((o) => (
-          <div key={o.title} className="rounded-3xl bg-white border-2 border-dashed border-orange-300 p-3.5">
-            <p className="text-sm font-extrabold text-slate-900">🎁 {o.title}</p>
-            {o.detail && <p className="text-xs text-slate-500 mt-0.5">{o.detail}</p>}
-          </div>
-        ))}
+
+        {/* Active Last Order Live Strip */}
         {lastOrder && Date.now() - lastOrder.at < 4 * 60 * 60 * 1000 && (
-          <button type="button" onClick={() => navigate(`/track/${lastOrder.token}`)} className="w-full p-3 rounded-2xl bg-blue-50 border border-blue-200 text-sm font-extrabold text-blue-700">
-            Track your last order →
+          <button
+            type="button"
+            onClick={() => navigate(`/track/${lastOrder.token}?m=${qrToken}`)}
+            className="w-full p-3.5 rounded-2xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-sm font-semibold text-blue-800 flex items-center justify-between transition"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Clock className="w-4 h-4" /> Track your active order
+            </span>
+            <span>View live →</span>
           </button>
         )}
+
+        {/* Swipeable Offers Strip */}
+        {(restaurant.offers || []).length > 0 && (
+          <div className="flex gap-2.5 overflow-x-auto pb-1">
+            {(restaurant.offers || []).map((o) => (
+              <div
+                key={o.title}
+                className="min-w-[230px] flex-1 rounded-2xl bg-white border border-dashed border-slate-300 p-3 flex items-start gap-2.5"
+              >
+                <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                  <Gift className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">{o.title}</p>
+                  {o.detail && <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">{o.detail}</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Editorial Bestsellers Horizontal Photo Carousel */}
+        {showPopularRow && (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900 flex items-center gap-1.5">
+                <Flame className="w-4 h-4 text-amber-500" /> Bestsellers
+              </h2>
+              <span className="text-xs text-slate-500">{popularItems.length} picks</span>
+            </div>
+            <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4">
+              {popularItems.slice(0, 8).map((item) => {
+                const qty = getItemQty(item._id);
+                return (
+                  <article
+                    key={item._id}
+                    className="w-44 shrink-0 rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-sm flex flex-col"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setViewingItem(item)}
+                      className="relative h-28 w-full bg-slate-100 text-left"
+                    >
+                      {item.image ? (
+                        <img
+                          src={resolveAssetUrl(item.image)}
+                          alt={item.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-slate-400">
+                          <UtensilsCrossed className="w-7 h-7" />
+                        </div>
+                      )}
+                      <span className="absolute top-2 left-2 bg-white/95 rounded p-0.5 shadow-sm">
+                        <FoodBadge foodType={item.foodType} />
+                      </span>
+                    </button>
+                    <div className="p-2.5 flex-1 flex flex-col justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setViewingItem(item)}
+                        className="text-left"
+                      >
+                        <h3 className="text-xs font-bold text-slate-900 line-clamp-2 leading-snug">
+                          {item.name}
+                        </h3>
+                      </button>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-bold text-slate-900 tabular-nums">
+                          {formatMoney(lowestPrice(item), sym)}
+                          {item.variants?.length ? '+' : ''}
+                        </span>
+                        {qty > 0 ? (
+                          <div className="inline-flex items-center gap-1 rounded-lg bg-slate-900 text-white px-1.5 py-0.5 text-xs font-bold">
+                            <button type="button" onClick={() => decrementItem(item._id)} aria-label="Remove one">−</button>
+                            <span className="w-4 text-center tabular-nums">{qty}</span>
+                            <button type="button" onClick={() => handlePlus(item)} aria-label="Add one">+</button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleAdd(item)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 border border-emerald-200 hover:border-emerald-600 text-emerald-700 hover:text-white text-[11px] font-bold transition active:scale-95"
+                          >
+                            + ADD
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Calm Classy भूख मीटर Combo Banner */}
         <button
           type="button"
           onClick={() => {
             setComboOpen(true);
             suggestCombo();
           }}
-          className="w-full p-4 rounded-3xl bg-gradient-to-r from-orange-500 to-rose-500 text-white sd-keep-white text-left flex items-center gap-3 shadow-lg"
+          className="w-full p-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white sd-keep-white text-left flex items-center justify-between gap-3 shadow-sm transition active:scale-[0.99]"
         >
-          <Sparkles className="w-7 h-7 shrink-0" />
-          <span>
-            <span className="block text-base font-extrabold">Can't decide? भूख मीटर</span>
-            <span className="block text-xs">Tell us people and budget, get a combo</span>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5 text-amber-300" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold truncate">Can&apos;t decide? भूख मीटर</p>
+              <p className="text-xs text-slate-300">Pick people &amp; budget for an instant combo</p>
+            </div>
+          </div>
+          <span className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-white/10 whitespace-nowrap shrink-0">
+            Try →
           </span>
         </button>
-        {table && orderingEnabled && (
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              ['waiter', 'Call waiter', BellRing],
-              ['water', 'Water', GlassWater],
-              ['bill', 'Get bill', Receipt],
-            ].map(([type, label, Icon]) => (
-              <button key={type} type="button" onClick={() => callStaff(type)} className="py-3 rounded-2xl bg-white border border-orange-100 text-xs font-extrabold text-slate-700 flex flex-col items-center gap-1 active:scale-95 transition">
-                <Icon className="w-5 h-5 text-orange-500" />
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-        {filteredItems.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-orange-100 p-8 text-center text-slate-500 text-sm">
+
+        {/* Grouped Menu Sections (Swiggy / Boutique Café Card Style) */}
+        {groupedSections.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 text-sm">
             No matching dishes found right now.
           </div>
         ) : (
-          filteredItems.map((item) => {
-            const qty = getItemQty(item._id);
-            const hasExtras = (item.variants?.length || 0) > 0 || (item.addons?.length || 0) > 0;
-            const dotColor =
-              item.foodType === 'non_veg' ? 'bg-rose-500' : item.foodType === 'beverage' ? 'bg-sky-500' : 'bg-emerald-500';
-            return (
-              <div
-                key={item._id}
-                className="bg-white rounded-3xl border border-orange-100 p-3.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] flex items-center gap-3.5"
-              >
-                {item.image ? (
-                  <img
-                    src={resolveAssetUrl(item.image)}
-                    alt={item.name}
-                    className="w-24 h-24 rounded-2xl object-cover shrink-0 border border-orange-100"
-                  />
-                ) : (
-                  <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-orange-50 to-amber-50 border border-orange-100 flex items-center justify-center text-orange-400 shrink-0">
-                    <UtensilsCrossed className="w-7 h-7" />
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${dotColor}`} />
-                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">{item.name}</h3>
-                  </div>
-                  {item.description && (
-                    <p className="text-xs text-slate-500 mt-1 line-clamp-2">{item.description}</p>
-                  )}
-                  <div className="flex items-center justify-between mt-3 gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base font-extrabold text-slate-900">{formatMoney(lowestPrice(item), sym)}{item.variants?.length ? '+' : ''}</span>
-                      {hasExtras && (
-                        <button
-                          type="button"
-                          onClick={() => openOptions(item)}
-                          className="text-[11px] font-bold text-blue-600 inline-flex items-center gap-1 hover:underline"
-                        >
-                          <SlidersHorizontal className="w-3 h-3" /> Options
-                        </button>
-                      )}
-                    </div>
-
-                    {qty > 0 ? (
-                      <div className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-2xl p-1">
-                        <button
-                          type="button"
-                          onClick={() => decrementItem(item._id)}
-                          className="w-7 h-7 rounded-xl bg-white text-emerald-700 flex items-center justify-center font-bold shadow-sm"
-                        >
-                          <Minus className="w-4 h-4" />
-                        </button>
-                        <span className="w-5 text-center text-sm font-extrabold text-emerald-800">{qty}</span>
-                        <button
-                          type="button"
-                          onClick={() => handlePlus(item)}
-                          className="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold sd-keep-white"
-                        >
-                          <Plus className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleAdd(item)}
-                        className="px-4 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm inline-flex items-center gap-1 active:scale-95 transition sd-keep-white"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> ADD
-                      </button>
-                    )}
-                  </div>
+          <div className="space-y-7">
+            {groupedSections.map((section) => (
+              <section key={section.id} id={`qr-sec-${section.id}`} className="scroll-mt-32 space-y-3">
+                <div className="flex items-baseline justify-between border-b border-slate-200 pb-2">
+                  <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                    {section.name}
+                  </h2>
+                  <span className="text-xs font-medium text-slate-500 tabular-nums">
+                    {section.items.length} item{section.items.length === 1 ? '' : 's'}
+                  </span>
                 </div>
-              </div>
-            );
-          })
+
+                <div className="space-y-3">
+                  {section.items.map((item) => {
+                    const qty = getItemQty(item._id);
+                    const hasExtras = (item.variants?.length || 0) > 0 || (item.addons?.length || 0) > 0;
+                    return (
+                      <article
+                        key={item._id}
+                        className="rounded-2xl bg-white border border-slate-200/90 p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-start justify-between gap-4"
+                      >
+                        {/* Left Dish Info */}
+                        <button
+                          type="button"
+                          onClick={() => setViewingItem(item)}
+                          className="flex-1 min-w-0 text-left space-y-1.5"
+                        >
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <FoodBadge foodType={item.foodType} />
+                            {item.isPopular && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                                Bestseller
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="text-[15px] font-bold text-slate-900 leading-snug">
+                            {item.name}
+                          </h3>
+                          <p className="text-sm font-bold text-slate-900 tabular-nums">
+                            {formatMoney(lowestPrice(item), sym)}
+                            {item.variants?.length ? '+' : ''}
+                          </p>
+                          {item.description && (
+                            <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
+                              {item.description}
+                            </p>
+                          )}
+                          {hasExtras && (
+                            <p className="text-[11px] font-semibold text-blue-600">
+                              Customisable
+                            </p>
+                          )}
+                        </button>
+
+                        {/* Right Photo + Overlapping Floating ADD / Qty Control */}
+                        <div className="relative shrink-0 w-28 pb-3">
+                          <button
+                            type="button"
+                            onClick={() => setViewingItem(item)}
+                            className="block w-28 h-24 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200"
+                          >
+                            {item.image ? (
+                              <img
+                                src={resolveAssetUrl(item.image)}
+                                alt={item.name}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-slate-400">
+                                <UtensilsCrossed className="w-7 h-7" />
+                              </div>
+                            )}
+                          </button>
+
+                          <div className="absolute left-1/2 -translate-x-1/2 bottom-0 w-24">
+                            {qty > 0 ? (
+                              <div className="h-9 rounded-xl bg-emerald-600 text-white shadow-md flex items-center justify-between px-2 sd-keep-white">
+                                <button
+                                  type="button"
+                                  onClick={() => decrementItem(item._id)}
+                                  aria-label={`Remove one ${item.name}`}
+                                  className="w-6 h-6 flex items-center justify-center font-bold"
+                                >
+                                  <Minus className="w-3.5 h-3.5" />
+                                </button>
+                                <span className="text-sm font-bold tabular-nums">{qty}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePlus(item)}
+                                  aria-label={`Add one ${item.name}`}
+                                  className="w-6 h-6 flex items-center justify-center font-bold"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleAdd(item)}
+                                className="h-9 w-full rounded-xl bg-white hover:bg-emerald-50 border border-slate-300 text-emerald-700 font-extrabold text-xs shadow-sm flex items-center justify-center gap-1 active:scale-95 transition"
+                              >
+                                <Plus className="w-3.5 h-3.5" /> ADD
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
         )}
       </main>
 
-      {/* Cute Floating Cart Button */}
-      {cartCount > 0 && (
-        <div className="fixed bottom-4 left-0 right-0 px-4 z-40">
-          <div className="max-w-3xl mx-auto">
+      {/* Floating Quick-Jump Menu Button */}
+      {groupedSections.length > 1 && (
+        <button
+          type="button"
+          onClick={() => setMenuSheetOpen(true)}
+          className={`fixed right-4 z-30 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-slate-900 text-white text-xs font-bold shadow-lg active:scale-95 transition sd-keep-white ${
+            cartCount > 0 ? 'bottom-24' : 'bottom-6'
+          }`}
+        >
+          <List className="w-3.5 h-3.5" /> Menu
+        </button>
+      )}
+
+      {/* Animated Floating Cart Bar */}
+      <AnimatePresence>
+        {cartCount > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+            className="fixed bottom-4 left-0 right-0 px-4 z-40"
+          >
+            <div className="max-w-2xl mx-auto">
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                className="w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-between shadow-xl active:scale-[0.98] transition sd-keep-white"
+              >
+                <span className="flex items-center gap-2.5">
+                  <ShoppingBag className="w-5 h-5" />
+                  <span>{cartCount} item{cartCount > 1 ? 's' : ''}</span>
+                  <span className="opacity-70">·</span>
+                  <span className="tabular-nums">{formatMoney(estimatedTotal, sym)}</span>
+                </span>
+                <span>View Order →</span>
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Dish Detail Preview Modal */}
+      <Modal
+        open={Boolean(viewingItem)}
+        onClose={() => setViewingItem(null)}
+        title={viewingItem?.name || ''}
+        subtitle={viewingItem ? `${formatMoney(lowestPrice(viewingItem), sym)}${viewingItem.variants?.length ? '+' : ''}` : ''}
+        size="sm"
+      >
+        {viewingItem && (
+          <div className="space-y-4">
+            {viewingItem.image && (
+              <img
+                src={resolveAssetUrl(viewingItem.image)}
+                alt={viewingItem.name}
+                className="w-full h-52 object-cover rounded-2xl border border-slate-200"
+              />
+            )}
+            <div className="flex items-center gap-2">
+              <FoodBadge foodType={viewingItem.foodType} />
+              <span className="text-xs font-semibold text-slate-600 capitalize">
+                {viewingItem.foodType === 'non_veg' ? 'Non-Veg' : viewingItem.foodType === 'beverage' ? 'Beverage' : 'Veg'}
+              </span>
+              {viewingItem.isPopular && (
+                <span className="text-[10px] font-bold uppercase text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                  Bestseller
+                </span>
+              )}
+            </div>
+            {viewingItem.description && (
+              <p className="text-sm text-slate-600 leading-relaxed">{viewingItem.description}</p>
+            )}
             <button
               type="button"
-              onClick={() => setCartOpen(true)}
-              className="w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-extrabold text-sm flex items-center justify-between shadow-xl active:scale-[0.98] transition sd-keep-white"
+              onClick={() => {
+                if ((viewingItem.variants?.length || 0) > 0 || (viewingItem.addons?.length || 0) > 0) {
+                  openOptions(viewingItem);
+                } else {
+                  addToCart(viewingItem);
+                }
+              }}
+              className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm sd-keep-white transition"
             >
-              <span className="flex items-center gap-2">
-                <ShoppingBag className="w-5 h-5" />
-                <span>{cartCount} item{cartCount > 1 ? 's' : ''} added</span>
-              </span>
-              <span>View Order • {formatMoney(estimatedTotal, sym)} →</span>
+              {(viewingItem.variants?.length || 0) > 0 || (viewingItem.addons?.length || 0) > 0
+                ? 'Choose Options & Add'
+                : `Add to Order · ${formatMoney(viewingItem.price, sym)}`}
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
+
+      {/* Quick Category Jump Sheet */}
+      <Modal
+        open={menuSheetOpen}
+        onClose={() => setMenuSheetOpen(false)}
+        title="Jump to category"
+        size="sm"
+      >
+        <ul className="divide-y divide-slate-100">
+          {groupedSections.map((sec) => (
+            <li key={sec.id}>
+              <button
+                type="button"
+                onClick={() => jumpToCategory(sec.id)}
+                className="w-full py-3 flex items-center justify-between text-sm font-semibold text-slate-800 hover:text-blue-700"
+              >
+                <span>{sec.name}</span>
+                <span className="text-xs font-bold text-slate-400 tabular-nums">{sec.items.length}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Modal>
 
       {/* Optional Customization Modal */}
       <Modal
@@ -523,7 +879,7 @@ function QrMenuPage() {
                   {sizeOptions(customizing).map((v) => (
                     <label
                       key={v.label}
-                      className={`flex items-center justify-between p-3 rounded-2xl border-2 cursor-pointer transition ${
+                      className={`flex items-center justify-between p-3 rounded-xl border-2 cursor-pointer transition ${
                         selectedVariant === v.value
                           ? 'bg-blue-50 border-blue-500 text-slate-900'
                           : 'bg-slate-50 border-slate-200 text-slate-700'
@@ -533,7 +889,7 @@ function QrMenuPage() {
                         <input type="radio" checked={selectedVariant === v.value} onChange={() => setSelectedVariant(v.value)} />
                         {v.label}
                       </span>
-                      <span className="text-sm font-extrabold text-emerald-700">{formatMoney(v.price, sym)}</span>
+                      <span className="text-sm font-bold text-emerald-700 tabular-nums">{formatMoney(v.price, sym)}</span>
                     </label>
                   ))}
                 </div>
@@ -549,7 +905,7 @@ function QrMenuPage() {
                     return (
                       <label
                         key={a.name}
-                        className={`flex items-center justify-between p-3 rounded-2xl border-2 cursor-pointer transition ${
+                        className={`flex items-center justify-between p-3 rounded-xl border-2 cursor-pointer transition ${
                           checked
                             ? 'bg-emerald-50 border-emerald-500 text-slate-900'
                             : 'bg-slate-50 border-slate-200 text-slate-700'
@@ -567,7 +923,7 @@ function QrMenuPage() {
                           />
                           {a.name}
                         </span>
-                        <span className="text-xs font-extrabold text-emerald-700">+{formatMoney(a.price, sym)}</span>
+                        <span className="text-xs font-bold text-emerald-700 tabular-nums">+{formatMoney(a.price, sym)}</span>
                       </label>
                     );
                   })}
@@ -578,7 +934,7 @@ function QrMenuPage() {
             <button
               type="button"
               onClick={() => addToCart(customizing, selectedVariant, selectedAddons)}
-              className="sd-btn-primary w-full !py-3"
+              className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm sd-keep-white"
             >
               Add to Order
             </button>
@@ -586,6 +942,7 @@ function QrMenuPage() {
         )}
       </Modal>
 
+      {/* भूख मीटर Combo Picker */}
       <Modal open={comboOpen} onClose={() => setComboOpen(false)} title="भूख मीटर" subtitle="Budget is per person, before tax" size="sm">
         <div className="space-y-4">
           {[
@@ -602,7 +959,7 @@ function QrMenuPage() {
                     type="button"
                     onClick={() => suggestCombo({ ...comboPrefs, [field]: value })}
                     className={`flex-1 py-2 rounded-xl border-2 text-sm font-bold ${
-                      comboPrefs[field] === value ? 'border-orange-500 bg-orange-50 text-orange-700' : 'border-slate-200 text-slate-600'
+                      comboPrefs[field] === value ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-600'
                     }`}
                   >
                     {text}
@@ -618,15 +975,15 @@ function QrMenuPage() {
                 {combo.map((c) => (
                   <li key={c.item._id} className="flex justify-between text-sm font-bold text-slate-800">
                     <span>{c.item.name}{c.variantName ? ` (${c.variantName})` : ''}</span>
-                    <span>{formatMoney(c.price, sym)}</span>
+                    <span className="tabular-nums">{formatMoney(c.price, sym)}</span>
                   </li>
                 ))}
               </ul>
               <div className="flex gap-2">
-                <button type="button" onClick={() => suggestCombo()} className="flex-1 py-3 rounded-2xl border-2 border-slate-200 text-sm font-extrabold text-slate-700">
+                <button type="button" onClick={() => suggestCombo()} className="flex-1 py-3 rounded-xl border-2 border-slate-200 text-sm font-bold text-slate-700">
                   Shuffle
                 </button>
-                <button type="button" onClick={addCombo} className="flex-1 py-3 rounded-2xl bg-emerald-600 text-white sd-keep-white text-sm font-extrabold">
+                <button type="button" onClick={addCombo} className="flex-1 py-3 rounded-xl bg-emerald-600 text-white sd-keep-white text-sm font-bold">
                   Add all • {formatMoney(combo.reduce((acc, c) => acc + c.price, 0), sym)}
                 </button>
               </div>
@@ -646,16 +1003,16 @@ function QrMenuPage() {
         <form onSubmit={handlePlaceOrder} className="space-y-4">
           <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
             {cart.map((c) => (
-              <div key={c.key} className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-orange-50/70 border border-orange-100">
+              <div key={c.key} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-extrabold text-slate-900 truncate">
+                  <p className="text-sm font-bold text-slate-900 truncate">
                     {c.name}
                     {c.variantName ? ` (${c.variantName})` : ''}
                   </p>
                   {c.addons.length > 0 && (
                     <p className="text-[11px] text-emerald-700 font-semibold truncate">+ {c.addons.map((a) => a.name).join(', ')}</p>
                   )}
-                  <p className="text-xs text-slate-700 font-extrabold mt-0.5">
+                  <p className="text-xs text-slate-700 font-bold mt-0.5 tabular-nums">
                     {formatMoney((c.unitPrice + c.addonsTotal) * c.quantity, sym)}
                   </p>
                 </div>
@@ -663,15 +1020,15 @@ function QrMenuPage() {
                   <button
                     type="button"
                     onClick={() => updateQty(c.key, -1)}
-                    className="w-7 h-7 rounded-xl bg-white border border-slate-300 flex items-center justify-center"
+                    className="w-7 h-7 rounded-lg bg-white border border-slate-300 flex items-center justify-center"
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
-                  <span className="w-5 text-center text-sm font-extrabold">{c.quantity}</span>
+                  <span className="w-5 text-center text-sm font-bold tabular-nums">{c.quantity}</span>
                   <button
                     type="button"
                     onClick={() => updateQty(c.key, 1)}
-                    className="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center sd-keep-white"
+                    className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center sd-keep-white"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -696,22 +1053,22 @@ function QrMenuPage() {
             <input className="sd-input" placeholder="Less spicy, no ice..." value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
 
-          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-1.5 text-sm">
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1.5 text-sm">
             <div className="flex justify-between text-slate-600">
               <span>Subtotal</span>
-              <span className="font-bold">{formatMoney(cartSubtotal, sym)}</span>
+              <span className="font-bold tabular-nums">{formatMoney(cartSubtotal, sym)}</span>
             </div>
             {estimatedTax > 0 && (
               <div className="flex justify-between text-slate-600">
                 <span>
                   {restaurant.taxLabel || 'GST'} ({restaurant.taxRate}%)
                 </span>
-                <span className="font-bold">{formatMoney(estimatedTax, sym)}</span>
+                <span className="font-bold tabular-nums">{formatMoney(estimatedTax, sym)}</span>
               </div>
             )}
             <div className="flex justify-between text-lg font-extrabold text-slate-900 border-t border-slate-200 pt-2">
               <span>Total</span>
-              <span className="text-emerald-600">{formatMoney(estimatedTotal, sym)}</span>
+              <span className="text-emerald-700 tabular-nums">{formatMoney(estimatedTotal, sym)}</span>
             </div>
           </div>
 
@@ -721,7 +1078,7 @@ function QrMenuPage() {
           <button
             type="submit"
             disabled={placing || !orderingEnabled}
-            className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg sd-keep-white"
+            className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg sd-keep-white"
           >
             <CheckCircle2 className="w-5 h-5" />
             {placing ? 'Sending order...' : 'Place Order Now'}

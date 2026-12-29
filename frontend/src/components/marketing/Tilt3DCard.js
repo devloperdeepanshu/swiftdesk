@@ -4,9 +4,9 @@ import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring 
 function Tilt3DCard({
   children,
   className = '',
-  maxTilt = 7,
+  maxTilt = 3.5,
   glare = true,
-  perspective = 1100,
+  perspective = 1200,
 }) {
   const ref = useRef(null);
   const reduced = useReducedMotion();
@@ -17,9 +17,9 @@ function Tilt3DCard({
   const spotY = useMotionValue(50);
   const spotOpacity = useMotionValue(0);
 
-  const rotateX = useSpring(rawX, { stiffness: 220, damping: 26, mass: 0.6 });
-  const rotateY = useSpring(rawY, { stiffness: 220, damping: 26, mass: 0.6 });
-  const glow = useMotionTemplate`radial-gradient(360px circle at ${spotX}% ${spotY}%, rgba(0, 194, 255, 0.14), rgba(22, 119, 255, 0.06) 45%, transparent 72%)`;
+  const rotateX = useSpring(rawX, { stiffness: 180, damping: 28, mass: 0.7 });
+  const rotateY = useSpring(rawY, { stiffness: 180, damping: 28, mass: 0.7 });
+  const glow = useMotionTemplate`radial-gradient(380px circle at ${spotX}% ${spotY}%, rgba(37, 99, 235, 0.06), transparent 68%)`;
 
   function handleMove(e) {
     if (reduced || !ref.current) return;
@@ -53,7 +53,6 @@ function Tilt3DCard({
           <motion.div
             aria-hidden="true"
             style={{ background: glow, opacity: spotOpacity }}
-            transition={{ duration: 0.25 }}
             className="pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-300"
           />
         )}
