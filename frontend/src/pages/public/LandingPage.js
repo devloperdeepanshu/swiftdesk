@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { ArrowRight, Check, Mail, Menu, MessageCircle, Phone, Send, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronRight, Mail, Menu, MessageCircle, Phone, Send, X } from 'lucide-react';
 import ChaosToOrder from '../../components/marketing/ChaosToOrder';
 import { usePageMeta } from '../../utils/seo';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
@@ -116,6 +116,27 @@ const SEO = {
     mainEntity: FAQS.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
   },
 };
+
+// Same blocks as a pricing card, so the page doesn't jump when plans arrive.
+function PlanSkeleton() {
+  const bar = 'rounded bg-slate-200';
+  return (
+    <div className="sd-card p-6 flex flex-col animate-pulse" aria-hidden="true">
+      <div className={`${bar} h-6 w-24`} />
+      <div className={`${bar} h-3 w-3/4 mt-3`} />
+      <div className={`${bar} h-9 w-36 mt-6`} />
+      <div className={`${bar} h-3 w-32 mt-2 mb-4`} />
+      <div className="grid grid-cols-3 gap-1.5 mb-3">
+        {[0, 1, 2].map((i) => <div key={i} className="h-12 rounded-lg bg-slate-100" />)}
+      </div>
+      <div className={`${bar} h-5 w-4/5 mb-4`} />
+      <div className="space-y-3.5 flex-1 mb-6">
+        {['w-5/6', 'w-2/3', 'w-3/4', 'w-1/2', 'w-4/5', 'w-2/3'].map((w, i) => <div key={i} className={`${bar} h-3 ${w}`} />)}
+      </div>
+      <div className={`${bar} h-10 w-full`} />
+    </div>
+  );
+}
 
 function LandingPage() {
   usePageMeta(SEO);
@@ -315,8 +336,23 @@ function LandingPage() {
               How one order flows in SwiftDesk
             </h2>
             <ol className="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {FLOW.map(([num, title, text]) => (
-                <li key={num} className="sd-panel p-5">
+              {FLOW.map(([num, title, text], i) => (
+                <li key={num} className="sd-panel p-5 relative">
+                  {i < FLOW.length - 1 && (
+                    <>
+                      {/* Side by side: line and arrow to the next step number. Stacked: a short drop line. */}
+                      <span
+                        aria-hidden="true"
+                        className={`absolute z-10 top-9 -translate-y-1/2 left-[3.75rem] -right-8 hidden items-center text-blue-300 ${
+                          i % 2 === 0 ? 'sm:flex' : 'lg:flex'
+                        }`}
+                      >
+                        <span className="h-0.5 flex-1 bg-blue-200" />
+                        <ChevronRight className="w-4 h-4 -ml-2.5 shrink-0" />
+                      </span>
+                      <span aria-hidden="true" className="absolute top-full left-9 h-4 w-0.5 bg-blue-200 sm:hidden" />
+                    </>
+                  )}
                   <span className="inline-flex w-8 h-8 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-bold text-sm items-center justify-center">
                     {num}
                   </span>
@@ -356,10 +392,9 @@ function LandingPage() {
               </div>
             </div>
 
-            {plans.length === 0 && (
-              <p className="text-center text-sm text-slate-500">Loading plans...</p>
-            )}
+            {plans.length === 0 && <p className="sr-only" role="status">Loading plans...</p>}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {plans.length === 0 && [0, 1, 2].map((i) => <PlanSkeleton key={i} />)}
               {plans.map((plan) => {
                 const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
                 return (
@@ -436,7 +471,10 @@ function LandingPage() {
             <div className="mt-6 sd-panel divide-y divide-slate-100">
               {FAQS.map((f) => (
                 <details key={f.q} className="group px-5 py-4">
-                  <summary className="cursor-pointer text-sm font-semibold text-slate-900">{f.q}</summary>
+                  <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-4 text-sm font-semibold text-slate-900">
+                    {f.q}
+                    <ChevronDown aria-hidden="true" className="w-4 h-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                  </summary>
                   <p className="mt-2 text-sm text-slate-600 leading-relaxed">{f.a}</p>
                 </details>
               ))}

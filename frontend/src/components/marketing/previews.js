@@ -21,6 +21,52 @@ const AMBER = 'bg-amber-50 text-amber-700 border-amber-200';
 const BLUE = 'bg-blue-50 text-blue-700 border-blue-200';
 const GREEN = 'bg-emerald-50 text-emerald-700 border-emerald-200';
 
+// Sample week in thousands of rupees; the last day matches "Today's revenue" above.
+const WEEK = [['Mon', 9.2], ['Tue', 11.6], ['Wed', 10.4], ['Thu', 13.8], ['Fri', 19.1], ['Sat', 21.4], ['Sun', 18.4]];
+const TICKS = [24, 18, 12, 6, 0];
+const px = (i) => ((i + 0.5) / WEEK.length) * 100;
+const py = (v) => 100 - (v / TICKS[0]) * 100;
+
+function SalesChart() {
+  const line = WEEK.map(([, v], i) => `${i ? 'L' : 'M'}${px(i)},${py(v)}`).join(' ');
+  return (
+    <div className={`${box} p-3`}>
+      <div className="flex items-center justify-between">
+        <p className="text-[11px] font-semibold text-slate-700">Sales overview · last 7 days</p>
+        <p className="text-[11px] text-slate-500">₹1,03,900</p>
+      </div>
+      <div className="mt-3 flex gap-2" role="img" aria-label="Sample line chart of daily sales, Monday to Sunday">
+        <div className="relative h-32 w-7 text-[10px] text-slate-400">
+          {TICKS.map((t) => (
+            <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: `${py(t)}%` }}>{t ? `₹${t}k` : '0'}</span>
+          ))}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="relative h-32">
+            <svg className="absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
+              {TICKS.map((t) => (
+                <line key={t} x1="0" x2="100" y1={py(t)} y2={py(t)} stroke="#e2e8f0" vectorEffect="non-scaling-stroke" />
+              ))}
+              <path d={`${line} L${px(WEEK.length - 1)},100 L${px(0)},100 Z`} fill="#2f5597" fillOpacity="0.08" />
+              <path d={line} fill="none" stroke="#2f5597" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            </svg>
+            {WEEK.map(([day, v], i) => (
+              <span
+                key={day}
+                className={`absolute w-2 h-2 -ml-1 -mt-1 rounded-full border-2 border-[#2f5597] ${i === WEEK.length - 1 ? 'bg-[#2f5597]' : 'bg-white'}`}
+                style={{ left: `${px(i)}%`, top: `${py(v)}%` }}
+              />
+            ))}
+          </div>
+          <div className="grid grid-cols-7 mt-1.5 text-center text-[10px] text-slate-500">
+            {WEEK.map(([day]) => <span key={day}>{day}</span>)}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function DashboardPreview() {
   return (
     <Frame title="Overview">
@@ -39,22 +85,28 @@ export function DashboardPreview() {
               </div>
             ))}
           </div>
-          <div className={`${box} p-3`}>
-            <p className="text-[11px] font-semibold text-slate-700 mb-2">Sales overview · last 7 days</p>
-            <div className="h-24 flex items-end gap-3">
-              {[48, 62, 55, 70, 88, 96, 78].map((h, i) => (
-                <div key={i} className={`flex-1 rounded-t ${i === 6 ? 'bg-[#2f5597]' : 'bg-blue-200'}`} style={{ height: `${h}%` }} />
+          <SalesChart />
+          <div className={`${box} text-xs`}>
+            <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100">
+              <p className="text-[11px] font-semibold text-slate-700">Recent orders</p>
+              <p className="text-[11px] text-slate-400">Today</p>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {[
+                ['Table 4', '#0046 · 2 items · 8:14 PM', '₹640', 'Preparing', BLUE],
+                ['Takeaway', '#0045 · 1 item · 8:06 PM', '₹280', 'Completed', GREEN],
+                ['Table 2', '#0044 · 4 items · 7:58 PM', '₹1,150', 'Pending', AMBER],
+              ].map(([where, meta, total, status, tone]) => (
+                <div key={where} className="flex items-center gap-2 px-3 py-2">
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-slate-800">{where}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{meta}</p>
+                  </div>
+                  <span className={pill(tone)}>{status}</span>
+                  <span className="w-14 text-right font-semibold text-slate-800 tabular-nums">{total}</span>
+                </div>
               ))}
             </div>
-          </div>
-          <div className={`${box} divide-y divide-slate-100 text-xs`}>
-            {[['Table 4', '₹640', 'Preparing', BLUE], ['Takeaway', '₹280', 'Completed', GREEN], ['Table 2', '₹1,150', 'Pending', AMBER]].map(([a, b, c, t]) => (
-              <div key={a} className="flex items-center justify-between gap-2 px-3 py-2">
-                <span className="font-semibold text-slate-800 flex-1">{a}</span>
-                <span className={pill(t)}>{c}</span>
-                <span className="w-14 text-right text-slate-700">{b}</span>
-              </div>
-            ))}
           </div>
         </div>
       </div>
