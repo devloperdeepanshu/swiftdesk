@@ -10,6 +10,7 @@ const { getNextOrderNumber, generateShortToken } = require('../utils/generators'
 const { checkGeoFence } = require('../utils/geoFence');
 const { sanitizeString } = require('../middleware/validate');
 const { createAndEmitNotification, emitToRestaurant } = require('../utils/notifications');
+const { upsertTableRequest, broadcastTableRequests } = require('../utils/tableRequests');
 
 /**
  * Resolves either a restaurant-level QR token (r_...) or a table-level QR token (tbl_...).
@@ -225,6 +226,70 @@ async function placePublicOrder(req, res, next) {
 const ASSIST_TYPES = { waiter: 'Waiter', water: 'Water', bill: 'Bill' };
 const assistCooldown = new Map();
 
+async function triggerAssistForTable({ restaurant, table, type, location }) {
+  const sub = await Subscription.findOne({ restaurantId: restaurant._id }).lean();
+  if (isSubscriptionExpired(sub)) {
+    return { status: 403, body: { success: false, message: 'Please call the staff directly.' } };
+  }
+
+  const outside = checkGeoFence(restaurant.geoFence, location);
+  if (outside) {
+    return { status: 403, body: { success: false, ...outside } };
+  }
+
+  const key = `${table._id}:${type}`;
+  const alreadyActive = (table.activeRequests || []).some((r) => r.type === type);
+  if (alreadyActive && Date.now() - (assistCooldown.get(key) || 0) < 45000) {
+    return {
+      status: 200,
+      body: {
+        success: true,
+        alreadySent: true,
+        message: 'Staff already informed. Please give them a moment.',
+        data: { tableRequests: table.activeRequests || [] },
+      },
+    };
+  }
+  assistCooldown.set(key, Date.now());
+
+  upsertTableRequest(table, type);
+  await table.save();
+
+  emitToRestaurant(restaurant._id, 'assist:new', {
+    key,
+    tableId: String(table._id),
+    type,
+    tableNumber: table.tableNumber,
+    requestedAt: new Date().toISOString(),
+  });
+  await broadcastTableRequests(restaurant._id, table);
+
+  await createAndEmitNotification({
+    restaurantId: restaurant._id,
+    title: `Table ${table.tableNumber}: ${ASSIST_TYPES[type]}`,
+    message:
+      type === 'bill'
+        ? `Table ${table.tableNumber} needs the bill right away.`
+        : `Table ${table.tableNumber} is asking for ${ASSIST_TYPES[type].toLowerCase()}.`,
+    type: 'assist',
+    link: '/app/tables',
+  });
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      message:
+        type === 'bill'
+          ? 'Bill request sent! Staff will bring your bill shortly.'
+          : type === 'water'
+          ? 'Water request sent to our staff.'
+          : 'Waiter has been called to your table.',
+      data: { tableRequests: table.activeRequests || [] },
+    },
+  };
+}
+
 async function requestAssist(req, res, next) {
   try {
     const resolved = await resolveQrToken(req.params.qrToken);
@@ -232,32 +297,56 @@ async function requestAssist(req, res, next) {
     if (!resolved || !resolved.table || !Object.prototype.hasOwnProperty.call(ASSIST_TYPES, type)) {
       return res.status(400).json({ success: false, message: 'Please scan the QR code on your table.' });
     }
-    const { restaurant, table } = resolved;
-    const sub = await Subscription.findOne({ restaurantId: restaurant._id }).lean();
-    if (isSubscriptionExpired(sub)) {
-      return res.status(403).json({ success: false, message: 'Please call the staff directly.' });
-    }
-
-    const outside = checkGeoFence(restaurant.geoFence, req.body.location);
-    if (outside) {
-      return res.status(403).json({ success: false, ...outside });
-    }
-
-    const key = `${table._id}:${type}`;
-    if (Date.now() - (assistCooldown.get(key) || 0) < 60000) {
-      return res.json({ success: true, message: 'Staff already informed. Please give them a minute.' });
-    }
-    assistCooldown.set(key, Date.now());
-
-    emitToRestaurant(restaurant._id, 'assist:new', { key, type, tableNumber: table.tableNumber });
-    await createAndEmitNotification({
-      restaurantId: restaurant._id,
-      title: `Table ${table.tableNumber}: ${ASSIST_TYPES[type]}`,
-      message: `Table ${table.tableNumber} is asking for ${ASSIST_TYPES[type].toLowerCase()}.`,
-      type: 'assist',
-      link: '/app/tables',
+    const result = await triggerAssistForTable({
+      restaurant: resolved.restaurant,
+      table: resolved.table,
+      type,
+      location: req.body.location,
     });
-    return res.json({ success: true, message: 'Staff has been informed.' });
+    return res.status(result.status).json(result.body);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function requestTrackAssist(req, res, next) {
+  try {
+    const trackingToken = String(req.params.trackingToken || '').trim();
+    const type = String(req.body.type || '');
+    if (!trackingToken || !Object.prototype.hasOwnProperty.call(ASSIST_TYPES, type)) {
+      return res.status(400).json({ success: false, message: 'Invalid table request.' });
+    }
+
+    const order = await Order.findOne({ trackingToken })
+      .select('restaurantId tableId tableNumber status')
+      .lean();
+    if (!order || order.status === 'cancelled') {
+      return res.status(404).json({ success: false, message: 'Active order not found.' });
+    }
+
+    const restaurant = await Restaurant.findById(order.restaurantId).lean();
+    if (!restaurant || restaurant.status !== 'active') {
+      return res.status(404).json({ success: false, message: 'Restaurant unavailable.' });
+    }
+
+    let table = null;
+    if (order.tableId) {
+      table = await Table.findOne({ _id: order.tableId, restaurantId: restaurant._id });
+    } else if (order.tableNumber) {
+      table = await Table.findOne({ tableNumber: order.tableNumber, restaurantId: restaurant._id });
+    }
+
+    if (!table) {
+      return res.status(400).json({ success: false, message: 'This order is not linked to a dining table.' });
+    }
+
+    const result = await triggerAssistForTable({
+      restaurant,
+      table,
+      type,
+      location: req.body.location,
+    });
+    return res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }
@@ -268,7 +357,7 @@ async function trackPublicOrder(req, res, next) {
     const trackingToken = String(req.params.trackingToken || '').trim();
     const order = await Order.findOne({ trackingToken })
       .select(
-        'rating orderNumber orderType tableNumber customerName items subtotal discountTotal taxLabel taxAmount roundOff grandTotal paymentStatus status statusHistory notes createdAt updatedAt restaurantId'
+        'rating orderNumber orderType tableId tableNumber customerName items subtotal discountTotal taxLabel taxAmount roundOff grandTotal paymentStatus status statusHistory notes createdAt updatedAt restaurantId'
       )
       .lean();
 
@@ -276,16 +365,41 @@ async function trackPublicOrder(req, res, next) {
       return res.status(404).json({ success: false, message: 'Order tracking link not found.' });
     }
 
-    const restaurant = await Restaurant.findById(order.restaurantId)
-      .select('name logo currencySymbol phone businessType menuTheme')
-      .lean();
+    const [restaurant, table] = await Promise.all([
+      Restaurant.findById(order.restaurantId)
+        .select('name logo currencySymbol phone businessType menuTheme geoFence')
+        .lean(),
+      order.tableId
+        ? Table.findOne({ _id: order.tableId, restaurantId: order.restaurantId })
+            .select('activeRequests')
+            .lean()
+        : order.tableNumber
+        ? Table.findOne({ tableNumber: order.tableNumber, restaurantId: order.restaurantId })
+            .select('activeRequests')
+            .lean()
+        : null,
+    ]);
+
+    const safeRestaurant = restaurant
+      ? {
+          name: restaurant.name,
+          logo: restaurant.logo,
+          currencySymbol: restaurant.currencySymbol,
+          phone: restaurant.phone,
+          businessType: restaurant.businessType,
+          menuTheme: restaurant.menuTheme,
+          locationRequired: Boolean(restaurant.geoFence?.enabled),
+        }
+      : null;
 
     return res.json({
       success: true,
       data: {
         ...order,
         restaurantId: undefined,
-        restaurant,
+        tableId: undefined,
+        restaurant: safeRestaurant,
+        tableRequests: table?.activeRequests || [],
       },
     });
   } catch (err) {
@@ -355,4 +469,4 @@ async function getBrandedAppManifest(req, res, next) {
   }
 }
 
-module.exports = { ratePublicOrder, requestAssist, getPublicMenu, placePublicOrder, trackPublicOrder, getBrandedAppManifest };
+module.exports = { ratePublicOrder, requestAssist, requestTrackAssist, getPublicMenu, placePublicOrder, trackPublicOrder, getBrandedAppManifest };

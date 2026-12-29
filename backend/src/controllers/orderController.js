@@ -10,6 +10,7 @@ const {
   emitOrderTrackingUpdate,
 } = require('../utils/notifications');
 const { logAudit } = require('../utils/audit');
+const { removeTableRequest, broadcastTableRequests } = require('../utils/tableRequests');
 
 const ALLOWED_TRANSITIONS = {
   pending: ['accepted', 'preparing', 'ready', 'completed', 'cancelled'],
@@ -105,9 +106,26 @@ async function listOrders(req, res, next) {
     const readyToPayCount = readyToPayAgg[0]?.count || 0;
     const readyToPayTotal = Math.round((readyToPayAgg[0]?.total || 0) * 100) / 100;
 
+    // Attach active table service requests (waiter/water/bill) in one batched query
+    const tableIds = [...new Set(orders.map((o) => o.tableId).filter(Boolean).map(String))];
+    let enrichedOrders = orders;
+    if (tableIds.length > 0) {
+      const tables = await Table.find({
+        _id: { $in: tableIds },
+        restaurantId: req.restaurantId,
+      })
+        .select('_id activeRequests')
+        .lean();
+      const reqMap = new Map(tables.map((t) => [String(t._id), t.activeRequests || []]));
+      enrichedOrders = orders.map((o) => ({
+        ...o,
+        tableRequests: o.tableId ? reqMap.get(String(o.tableId)) || [] : [],
+      }));
+    }
+
     return res.json({
       success: true,
-      data: orders,
+      data: enrichedOrders,
       counts: {
         liveCount,
         readyToPayCount,
@@ -362,12 +380,15 @@ async function updateOrderStatus(req, res, next) {
         if (otherHolding) {
           table.activeOrderId = otherHolding._id;
           table.status = 'occupied';
+          await table.save();
+          emitToRestaurant(req.restaurantId, 'table:updated', table);
         } else {
           table.activeOrderId = null;
           table.status = 'available';
+          const clearedAll = removeTableRequest(table, 'all');
+          await table.save();
+          await broadcastTableRequests(req.restaurantId, table, clearedAll ? 'all' : null);
         }
-        await table.save();
-        emitToRestaurant(req.restaurantId, 'table:updated', table);
       }
     }
 
@@ -453,22 +474,42 @@ async function recordOrderPayment(req, res, next) {
       recordedByName: req.user.name,
     });
 
-    if (order.status === 'completed' && order.tableId) {
+    if (order.tableId) {
       const table = await Table.findOne({ _id: order.tableId, restaurantId: req.restaurantId });
-      if (table && String(table.activeOrderId) === String(order._id)) {
-        const otherHolding = await Order.findOne({
-          restaurantId: req.restaurantId,
-          tableId: table._id,
-          _id: { $ne: order._id },
-          $or: [
-            { status: { $in: ['pending', 'accepted', 'preparing', 'ready'] } },
-            { status: 'completed', paymentStatus: 'unpaid' },
-          ],
-        }).select('_id');
-        table.activeOrderId = otherHolding ? otherHolding._id : null;
-        table.status = otherHolding ? 'occupied' : 'available';
-        await table.save();
-        emitToRestaurant(req.restaurantId, 'table:updated', table);
+      if (table) {
+        let resolvedType = null;
+        let tableChanged = false;
+
+        if (order.status === 'completed' && String(table.activeOrderId) === String(order._id)) {
+          const otherHolding = await Order.findOne({
+            restaurantId: req.restaurantId,
+            tableId: table._id,
+            _id: { $ne: order._id },
+            $or: [
+              { status: { $in: ['pending', 'accepted', 'preparing', 'ready'] } },
+              { status: 'completed', paymentStatus: 'unpaid' },
+            ],
+          }).select('_id');
+          table.activeOrderId = otherHolding ? otherHolding._id : null;
+          table.status = otherHolding ? 'occupied' : 'available';
+          tableChanged = true;
+
+          // Table is fully closed — auto-clear all leftover waiter/water/bill alerts.
+          if (!otherHolding && removeTableRequest(table, 'all')) {
+            resolvedType = 'all';
+          }
+        }
+
+        // Paying the order automatically clears any pending "bill" request on that table.
+        if (!resolvedType && removeTableRequest(table, 'bill')) {
+          resolvedType = 'bill';
+          tableChanged = true;
+        }
+
+        if (tableChanged) {
+          await table.save();
+          await broadcastTableRequests(req.restaurantId, table, resolvedType);
+        }
       }
     }
 

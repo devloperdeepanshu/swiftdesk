@@ -19,6 +19,8 @@ import {
   Wallet,
   Banknote,
   Smartphone,
+  GlassWater,
+  X,
 } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -76,6 +78,12 @@ const PAY_METHODS = [
   { id: 'upi', label: 'UPI', icon: Smartphone, cls: 'bg-blue-50 hover:bg-blue-600 border-blue-200 hover:border-blue-600 text-blue-800 hover:text-white' },
   { id: 'card', label: 'Card', icon: CreditCard, cls: 'bg-violet-50 hover:bg-violet-600 border-violet-200 hover:border-violet-600 text-violet-800 hover:text-white' },
 ];
+
+const TABLE_REQ_META = {
+  bill: { label: 'Bill chahiye · Jaldi jao', icon: Receipt, cls: 'bg-rose-600 text-white border-rose-700 sd-keep-white' },
+  waiter: { label: 'Waiter needed', icon: BellRing, cls: 'bg-amber-500 text-white border-amber-600 sd-keep-white' },
+  water: { label: 'Water needed', icon: GlassWater, cls: 'bg-sky-600 text-white border-sky-700 sd-keep-white' },
+};
 
 const COLS = 'grid-cols-[1.15fr_1fr_1.6fr_.75fr_.8fr_.75fr_.9fr] gap-x-4';
 const XL_COLS = 'xl:grid-cols-[1.15fr_1fr_1.6fr_.75fr_.8fr_.75fr_.9fr]';
@@ -213,12 +221,29 @@ function OrdersPage() {
     // Events missed while disconnected are recovered by reloading after every re-join.
     socket.on('joined:restaurant', loadOrders);
     socket.on('order:updated', onUpd);
+    socket.on('assist:new', onUpd);
+    socket.on('assist:resolved', onUpd);
+    socket.on('table:updated', onUpd);
     return () => {
       socket.off('order:new', onNew);
       socket.off('joined:restaurant', loadOrders);
       socket.off('order:updated', onUpd);
+      socket.off('assist:new', onUpd);
+      socket.off('assist:resolved', onUpd);
+      socket.off('table:updated', onUpd);
     };
   }, [socket, loadOrders]);
+
+  async function resolveTableAlert(tableId, type) {
+    if (!tableId) return;
+    try {
+      await api.delete(`/tables/${tableId}/requests/${type}`);
+      toast.success('Request marked done.');
+      loadOrders();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not clear alert.');
+    }
+  }
 
   function switchView(nextView) {
     setView(nextView);
@@ -607,6 +632,36 @@ function OrdersPage() {
                     )}
                   </div>
 
+                  {/* Active Table Service Requests (auto-clears on payment!) */}
+                  {(order.tableRequests || []).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {(order.tableRequests || []).map((req) => {
+                        const meta = TABLE_REQ_META[req.type];
+                        if (!meta) return null;
+                        const RIcon = meta.icon;
+                        return (
+                          <span
+                            key={req.type}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold border shadow-sm ${meta.cls}`}
+                          >
+                            <RIcon className="w-3 h-3 animate-pulse" />
+                            <span>{meta.label}</span>
+                            {canCollectPayment && order.tableId && (
+                              <button
+                                type="button"
+                                onClick={() => resolveTableAlert(order.tableId, req.type)}
+                                aria-label="Mark request done"
+                                className="ml-0.5 p-0.5 rounded-full hover:bg-white/25 transition"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   {/* Compact Clean Item List */}
                   <ul className="pt-2.5 border-t border-slate-100 space-y-1.5 max-h-40 overflow-y-auto pr-1">
                     {(order.items || []).map((item, idx) => (
@@ -734,6 +789,36 @@ function OrdersPage() {
                       Guest: <strong className="text-slate-900">{order.customerName}</strong>
                       {order.customerPhone ? ` · ${order.customerPhone}` : ''}
                     </p>
+                  )}
+
+                  {/* Active Table Service Requests (Bill / Waiter / Water) */}
+                  {(order.tableRequests || []).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {(order.tableRequests || []).map((req) => {
+                        const meta = TABLE_REQ_META[req.type];
+                        if (!meta) return null;
+                        const RIcon = meta.icon;
+                        return (
+                          <span
+                            key={req.type}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold border shadow-sm ${meta.cls}`}
+                          >
+                            <RIcon className="w-3 h-3 animate-pulse" />
+                            <span>{meta.label}</span>
+                            {canCollectPayment && order.tableId && (
+                              <button
+                                type="button"
+                                onClick={() => resolveTableAlert(order.tableId, req.type)}
+                                aria-label="Mark request done"
+                                className="ml-0.5 p-0.5 rounded-full hover:bg-white/25 transition"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
                   )}
 
                   <ul className="pt-2.5 border-t border-slate-100 space-y-1.5">

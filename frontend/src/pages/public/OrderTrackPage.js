@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Clock, ChefHat, BellRing, Sparkles, Plus, MapPin, Star } from 'lucide-react';
+import { CheckCircle2, Check, Clock, ChefHat, BellRing, GlassWater, Receipt, Sparkles, Plus, MapPin, Star } from 'lucide-react';
 import api from '../../services/api';
 import { createSocket } from '../../services/socket';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
 import LoadingScreen from '../../components/common/LoadingScreen';
+import { useToast } from '../../context/ToastContext';
 import { formatDateTime, formatMoney } from '../../utils/format';
 import { buildQrThemeVars, resolveQrTheme } from '../../utils/qrTheme';
+import { getCurrentLocation } from '../../utils/location';
 import ChefCat from '../../components/qr/ChefCat';
 import '../../components/qr/qr.css';
 
@@ -29,10 +31,12 @@ const STATUS_LABELS = {
 
 function OrderTrackPage() {
   const { trackingToken } = useParams();
+  const toast = useToast();
   const [order, setOrder] = useState(null);
   const [searchParams] = useSearchParams();
   const menuToken = searchParams.get('m');
   const [ratingMessage, setRatingMessage] = useState('');
+  const [busyAssist, setBusyAssist] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -82,6 +86,23 @@ function OrderTrackPage() {
     }
   }
 
+  async function requestTableService(type) {
+    if (busyAssist) return;
+    setBusyAssist(type);
+    try {
+      const location = order?.restaurant?.locationRequired ? await getCurrentLocation() : undefined;
+      const res = await api.post(`/public/track/${trackingToken}/assist`, { type, location });
+      if (res.data?.data?.tableRequests) {
+        setOrder((prev) => (prev ? { ...prev, tableRequests: res.data.data.tableRequests } : prev));
+      }
+      toast.success(res.data.message);
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.locationMessage || 'Please call our staff directly.');
+    } finally {
+      setBusyAssist('');
+    }
+  }
+
   if (loading) return <LoadingScreen label="Checking your order status..." />;
 
   if (!order) {
@@ -122,6 +143,46 @@ function OrderTrackPage() {
         </div>
 
         <ChefCat status={order.status} />
+
+        {/* Quick Table Assistance Buttons — right on the tracking screen */}
+        {order.tableNumber && !isCancelled && (
+          <div className="qrm-card rounded-3xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--qrm-muted)' }}>
+                Need anything at Table {order.tableNumber}?
+              </p>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                ['waiter', 'Call waiter', 'Called!', BellRing],
+                ['water', 'Water', 'Sent!', GlassWater],
+                ['bill', 'Get bill', 'Bill sent!', Receipt],
+              ].map(([type, label, activeLabel, Icon]) => {
+                const isActive = (order.tableRequests || []).some((r) => r.type === type);
+                const isBusy = busyAssist === type;
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => requestTableService(type)}
+                    className={`qrm-focus min-h-[48px] px-2 rounded-2xl text-xs font-extrabold flex flex-col items-center justify-center gap-1 ${
+                      isActive ? 'qrm-btn-accent' : 'qrm-btn-soft'
+                    }`}
+                  >
+                    {isActive ? <Check className="w-4 h-4 shrink-0" /> : <Icon className="w-4 h-4 shrink-0" />}
+                    <span>{isBusy ? 'Sending...' : isActive ? activeLabel : label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {(order.tableRequests || []).length > 0 && (
+              <p className="text-[11px] font-semibold text-center" style={{ color: 'var(--qrm-accent-text)' }}>
+                Staff notified — this clears automatically once served or billed.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Main Live Progress Card */}
         <div className="qrm-card rounded-3xl p-5 sm:p-6 shadow-[0_8px_28px_rgba(15,23,42,0.06)]">

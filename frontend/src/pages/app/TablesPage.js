@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { QRCodeCanvas } from 'qrcode.react';
-import { Plus, QrCode, Edit3, Trash2, CheckCircle2, ExternalLink, Download, Users, Grid3X3 } from 'lucide-react';
+import { Plus, QrCode, Edit3, Trash2, CheckCircle2, ExternalLink, Download, Users, Grid3X3, BellRing, GlassWater, Receipt, X, Check } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
@@ -9,7 +9,40 @@ import { useToast } from '../../context/ToastContext';
 import Modal from '../../components/common/Modal';
 import StatusBadge from '../../components/common/StatusBadge';
 import EmptyState from '../../components/common/EmptyState';
-import { formatMoney } from '../../utils/format';
+import { formatMoney, formatTimeAgo } from '../../utils/format';
+
+const REQUEST_META = {
+  bill: {
+    label: 'Bill chahiye · Jaldi jao',
+    shortLabel: 'Bill needed',
+    icon: Receipt,
+    cls: 'bg-rose-600 text-white border-rose-700 sd-keep-white',
+    ring: '!border-rose-500 !bg-rose-50/60 ring-2 ring-rose-300',
+    priority: 0,
+  },
+  waiter: {
+    label: 'Waiter needed',
+    shortLabel: 'Waiter',
+    icon: BellRing,
+    cls: 'bg-amber-500 text-white border-amber-600 sd-keep-white',
+    ring: '!border-amber-400 !bg-amber-50/70 ring-2 ring-amber-200',
+    priority: 1,
+  },
+  water: {
+    label: 'Water needed',
+    shortLabel: 'Water',
+    icon: GlassWater,
+    cls: 'bg-sky-600 text-white border-sky-700 sd-keep-white',
+    ring: '!border-sky-400 !bg-sky-50/60 ring-2 ring-sky-200',
+    priority: 2,
+  },
+};
+
+function getTopRequest(table) {
+  const reqs = table.activeRequests || [];
+  if (reqs.length === 0) return null;
+  return [...reqs].sort((a, b) => (REQUEST_META[a.type]?.priority ?? 9) - (REQUEST_META[b.type]?.priority ?? 9))[0];
+}
 
 function TablesPage() {
   const { restaurant, user } = useAuth();
@@ -46,15 +79,33 @@ function TablesPage() {
     if (!socket) return undefined;
     const onUpd = () => loadTables();
     socket.on('table:updated', onUpd);
+    socket.on('assist:new', onUpd);
+    socket.on('assist:resolved', onUpd);
     // Events missed while disconnected are recovered by reloading after every re-join.
     socket.on('joined:restaurant', loadTables);
     socket.on('order:new', onUpd);
     return () => {
       socket.off('table:updated', onUpd);
+      socket.off('assist:new', onUpd);
+      socket.off('assist:resolved', onUpd);
       socket.off('joined:restaurant', loadTables);
       socket.off('order:new', onUpd);
     };
   }, [socket, loadTables]);
+
+  async function resolveRequest(tbl, type) {
+    try {
+      await api.delete(`/tables/${tbl._id}/requests/${type}`);
+      toast.success(
+        type === 'all'
+          ? `Table ${tbl.tableNumber} alerts cleared.`
+          : `Table ${tbl.tableNumber}: ${REQUEST_META[type]?.shortLabel || type} done!`
+      );
+      loadTables();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not update table alert.');
+    }
+  }
 
   async function handleSave(e) {
     e.preventDefault();
@@ -113,6 +164,14 @@ function TablesPage() {
 
   const origin = window.location.origin;
   const masterQrUrl = restaurantQrToken ? `${origin}/m/${restaurantQrToken}` : '';
+  const alertTables = tables
+    .filter((t) => (t.activeRequests || []).length > 0)
+    .sort((a, b) => (REQUEST_META[getTopRequest(a)?.type]?.priority ?? 9) - (REQUEST_META[getTopRequest(b)?.type]?.priority ?? 9));
+  const sortedTables = [...tables].sort((a, b) => {
+    const pA = getTopRequest(a) ? REQUEST_META[getTopRequest(a).type]?.priority ?? 9 : 99;
+    const pB = getTopRequest(b) ? REQUEST_META[getTopRequest(b).type]?.priority ?? 9 : 99;
+    return pA - pB;
+  });
 
   return (
     <div className="space-y-5">
@@ -153,6 +212,38 @@ function TablesPage() {
         </div>
       </div>
 
+      {/* Live Attention Strip for Tables needing Bill / Waiter / Water */}
+      {alertTables.length > 0 && (
+        <div className="rounded-2xl bg-rose-50 border-2 border-rose-300 p-3.5 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-rose-800">
+            <BellRing className="w-4 h-4 text-rose-600 animate-bounce" />
+            <span>{alertTables.length} Table{alertTables.length > 1 ? 's' : ''} Need Attention Right Now</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {alertTables.map((t) =>
+              (t.activeRequests || []).map((req) => {
+                const meta = REQUEST_META[req.type];
+                if (!meta) return null;
+                const RIcon = meta.icon;
+                return (
+                  <button
+                    key={`${t._id}-${req.type}`}
+                    type="button"
+                    onClick={() => resolveRequest(t, req.type)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border shadow-sm transition active:scale-95 ${meta.cls}`}
+                    title="Tap to mark done"
+                  >
+                    <RIcon className="w-3.5 h-3.5" />
+                    <span>Table {t.tableNumber}: {meta.shortLabel}</span>
+                    <X className="w-3.5 h-3.5 opacity-85 ml-0.5" />
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Status Legend */}
       <div className="flex flex-wrap gap-3 text-xs font-medium text-slate-600">
         <span className="flex items-center gap-1.5">
@@ -183,14 +274,16 @@ function TablesPage() {
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {tables.map((tbl) => {
+          {sortedTables.map((tbl) => {
             const tableQrUrl = `${origin}/m/${tbl.qrToken}`;
-            const borderCls =
-              tbl.status === 'occupied'
-                ? '!border-amber-300 !bg-amber-50/40'
-                : tbl.status === 'reserved'
-                ? '!border-purple-300 !bg-purple-50/40'
-                : '';
+            const topReq = getTopRequest(tbl);
+            const borderCls = topReq
+              ? REQUEST_META[topReq.type]?.ring || ''
+              : tbl.status === 'occupied'
+              ? '!border-amber-300 !bg-amber-50/40'
+              : tbl.status === 'reserved'
+              ? '!border-purple-300 !bg-purple-50/40'
+              : '';
             return (
               <div key={tbl._id} className={`sd-card p-4 flex flex-col justify-between gap-3 ${borderCls}`}>
                 <div>
@@ -203,6 +296,44 @@ function TablesPage() {
                     </div>
                     <StatusBadge status={tbl.status} />
                   </div>
+
+                  {/* Active Guest Requests (Bill / Waiter / Water) */}
+                  {(tbl.activeRequests || []).length > 0 && (
+                    <div className="mt-3 space-y-1.5">
+                      {[...(tbl.activeRequests || [])]
+                        .sort((a, b) => (REQUEST_META[a.type]?.priority ?? 9) - (REQUEST_META[b.type]?.priority ?? 9))
+                        .map((req) => {
+                          const meta = REQUEST_META[req.type];
+                          if (!meta) return null;
+                          const RIcon = meta.icon;
+                          return (
+                            <div
+                              key={req.type}
+                              className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-xs font-extrabold shadow-sm ${meta.cls}`}
+                            >
+                              <span className="inline-flex items-center gap-1.5 min-w-0">
+                                <RIcon className="w-3.5 h-3.5 shrink-0 animate-pulse" />
+                                <span className="truncate">{meta.label}</span>
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="text-[10px] font-semibold opacity-85">
+                                  {formatTimeAgo(req.requestedAt)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => resolveRequest(tbl, req.type)}
+                                  aria-label={`Mark ${req.type} done for Table ${tbl.tableNumber}`}
+                                  title="Mark done"
+                                  className="w-6 h-6 rounded-lg bg-white/25 hover:bg-white/40 flex items-center justify-center transition"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
 
                   {tbl.activeOrder && (
                     <div className="mt-3 p-2.5 rounded-xl bg-white border border-amber-200 text-xs space-y-1">

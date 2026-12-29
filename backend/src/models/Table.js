@@ -23,6 +23,16 @@ const tableSchema = new mongoose.Schema(
       ref: 'Order',
       default: null,
     },
+    activeRequests: {
+      type: [
+        {
+          type: { type: String, enum: ['waiter', 'water', 'bill'], required: true },
+          requestedAt: { type: Date, default: Date.now },
+          _id: false,
+        },
+      ],
+      default: [],
+    },
     qrToken: { type: String, required: true, unique: true, index: true },
     isActive: { type: Boolean, default: true },
   },

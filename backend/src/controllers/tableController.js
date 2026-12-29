@@ -3,6 +3,7 @@ const Order = require('../models/Order');
 const { sanitizeString, isValidObjectId } = require('../middleware/validate');
 const { generateSecureToken } = require('../utils/generators');
 const { emitToRestaurant, emitOrderTrackingUpdate } = require('../utils/notifications');
+const { removeTableRequest, broadcastTableRequests } = require('../utils/tableRequests');
 
 async function listTables(req, res, next) {
   try {
@@ -87,15 +88,17 @@ async function updateTable(req, res, next) {
     if (req.body.label !== undefined) table.label = sanitizeString(req.body.label, 60);
     if (req.body.capacity !== undefined) table.capacity = Math.max(1, Math.min(50, Number(req.body.capacity || 4)));
     if (req.body.zone !== undefined) table.zone = sanitizeString(req.body.zone, 50) || 'Main Hall';
+    let clearedAll = false;
     if (req.body.status && ['available', 'occupied', 'reserved'].includes(req.body.status)) {
       table.status = req.body.status;
       if (req.body.status === 'available') {
         table.activeOrderId = null;
+        clearedAll = removeTableRequest(table, 'all');
       }
     }
 
     await table.save();
-    emitToRestaurant(req.restaurantId, 'table:updated', table);
+    await broadcastTableRequests(req.restaurantId, table, clearedAll ? 'all' : null);
     return res.json({ success: true, message: 'Table updated.', data: table });
   } catch (err) {
     next(err);
@@ -170,13 +173,45 @@ async function closeTable(req, res, next) {
 
     table.status = 'available';
     table.activeOrderId = null;
+    const clearedAll = removeTableRequest(table, 'all');
     await table.save();
 
-    emitToRestaurant(req.restaurantId, 'table:updated', table);
+    await broadcastTableRequests(req.restaurantId, table, clearedAll ? 'all' : null);
     return res.json({ success: true, message: `Table ${table.tableNumber} is now available.`, data: table });
   } catch (err) {
     next(err);
   }
 }
 
-module.exports = { listTables, createTable, updateTable, deleteTable, closeTable };
+async function resolveTableRequest(req, res, next) {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid table ID.' });
+    }
+    const type = String(req.params.type || 'all').toLowerCase();
+    if (!['waiter', 'water', 'bill', 'all'].includes(type)) {
+      return res.status(400).json({ success: false, message: 'Invalid request type.' });
+    }
+
+    const table = await Table.findOne({ _id: req.params.id, restaurantId: req.restaurantId });
+    if (!table) {
+      return res.status(404).json({ success: false, message: 'Table not found.' });
+    }
+
+    const changed = removeTableRequest(table, type);
+    if (changed) {
+      await table.save();
+    }
+    await broadcastTableRequests(req.restaurantId, table, type);
+
+    return res.json({
+      success: true,
+      message: type === 'all' ? 'All table requests cleared.' : `${type[0].toUpperCase()}${type.slice(1)} request marked done.`,
+      data: table,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { listTables, createTable, updateTable, deleteTable, closeTable, resolveTableRequest };

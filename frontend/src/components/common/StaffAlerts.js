@@ -114,10 +114,21 @@ function StaffAlerts() {
       push({
         key,
         kind: 'assist',
-        title: `Table ${tableNumber}: ${type}`,
-        detail: 'Customer is waiting',
+        tableNumber,
+        type,
+        title: type === 'bill' ? `Table ${tableNumber}: Bill chahiye` : `Table ${tableNumber}: ${type}`,
+        detail: type === 'bill' ? 'Customer wants the bill right away' : 'Customer is waiting',
         speech: `टेबल ${tableNumber}, ${ASSIST_WORDS[type] || type}`,
       });
+    };
+    const onAssistResolved = ({ key, tableNumber, type }) => {
+      setAlerts((prev) =>
+        prev.filter((a) => {
+          if (a.kind !== 'assist') return true;
+          if (type === 'all') return String(a.tableNumber) !== String(tableNumber);
+          return a.key !== key && !(String(a.tableNumber) === String(tableNumber) && a.type === type);
+        })
+      );
     };
     // After a reload or reconnect, pick up orders that are still unaccepted.
     const resync = () => {
@@ -138,11 +149,13 @@ function StaffAlerts() {
     socket.on('order:new', onNew);
     socket.on('order:updated', onUpdated);
     socket.on('assist:new', onAssist);
+    socket.on('assist:resolved', onAssistResolved);
     socket.on('joined:restaurant', resync);
     return () => {
       socket.off('order:new', onNew);
       socket.off('order:updated', onUpdated);
       socket.off('assist:new', onAssist);
+      socket.off('assist:resolved', onAssistResolved);
       socket.off('joined:restaurant', resync);
     };
   }, [socket, userId, role, chime, speak]);
