@@ -21,6 +21,8 @@ import {
   Smartphone,
   GlassWater,
   X,
+  ArrowRight,
+  Calendar,
 } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -85,8 +87,14 @@ const TABLE_REQ_META = {
   water: { label: 'Water needed', icon: GlassWater, cls: 'bg-sky-600 text-white border-sky-700 sd-keep-white' },
 };
 
-const COLS = 'grid-cols-[1.15fr_1fr_1.6fr_.75fr_.8fr_.75fr_.9fr] gap-x-4';
-const XL_COLS = 'xl:grid-cols-[1.15fr_1fr_1.6fr_.75fr_.8fr_.75fr_.9fr]';
+function getDayBounds(which = 'today') {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  if (which === 'yesterday') start.setDate(start.getDate() - 1);
+  const end = new Date(start);
+  end.setHours(23, 59, 59, 999);
+  return { start, end };
+}
 
 function getSourceMeta(order) {
   if (order.source === 'qr_customer' || order.orderType === 'qr') {
@@ -140,6 +148,7 @@ function OrdersPage() {
 
   const [view, setView] = useState(resolveInitialView);
   const [statusFilter, setStatusFilter] = useState(() => statusParamForView(resolveInitialView()));
+  const [historyDay, setHistoryDay] = useState('today');
   const [typeFilter, setTypeFilter] = useState('all');
   const [search, setSearch] = useState('');
 
@@ -196,9 +205,22 @@ function OrdersPage() {
       params.set('status', statusFilter);
       if (typeFilter !== 'all') params.set('orderType', typeFilter);
       if (search.trim()) params.set('search', search.trim());
+      if (view === 'history') {
+        const { start, end } = getDayBounds(historyDay);
+        params.set('from', start.toISOString());
+        params.set('to', end.toISOString());
+      }
       params.set('limit', '80');
       const res = await api.get(`/orders?${params.toString()}`);
-      setOrders(res.data.data || []);
+      let rows = res.data.data || [];
+      if (view === 'history') {
+        const { start, end } = getDayBounds(historyDay);
+        rows = rows.filter((o) => {
+          const ts = new Date(o.createdAt).getTime();
+          return ts >= start.getTime() && ts <= end.getTime();
+        });
+      }
+      setOrders(rows);
       if (res.data.counts) {
         setCounts(res.data.counts);
       }
@@ -207,7 +229,7 @@ function OrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, typeFilter, search, toast]);
+  }, [statusFilter, typeFilter, search, view, historyDay, toast]);
 
   useEffect(() => {
     loadOrders();
@@ -248,6 +270,7 @@ function OrdersPage() {
   function switchView(nextView) {
     setView(nextView);
     setStatusFilter(statusParamForView(nextView));
+    if (nextView === 'history') setHistoryDay('today');
     setSearch('');
     setTypeFilter('all');
     setLoading(true);
@@ -339,6 +362,15 @@ function OrdersPage() {
     }
     return orders;
   }, [orders, view]);
+
+  const historySummary = useMemo(() => {
+    if (view !== 'history') return { count: 0, paidTotal: 0 };
+    const paidRows = orderedList.filter((o) => o.paymentStatus === 'paid' && o.status !== 'cancelled');
+    return {
+      count: orderedList.length,
+      paidTotal: Math.round(paidRows.reduce((s, o) => s + Number(o.grandTotal || 0), 0) * 100) / 100,
+    };
+  }, [orderedList, view]);
 
   const subTabs = view === 'live' ? LIVE_FILTERS : view === 'history' ? HISTORY_FILTERS : [];
 
@@ -504,6 +536,60 @@ function OrdersPage() {
         </div>
       )}
 
+      {/* Paid Bills Compact Summary + Today/Yesterday Switch + Reports Link */}
+      {view === 'history' && (
+        <div className="sd-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-slate-50 via-white to-emerald-50/40">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0 sd-keep-white">
+              <Calendar className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                {historyDay === 'today' ? "Today's Bills" : "Yesterday's Bills"}
+              </p>
+              <p className="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums leading-tight">
+                {formatMoney(historySummary.paidTotal, sym)}
+                <span className="ml-2 text-xs font-semibold text-slate-500">
+                  · {historySummary.count} bill{historySummary.count === 1 ? '' : 's'}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200">
+              {[
+                ['today', 'Today'],
+                ['yesterday', 'Yesterday'],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    setHistoryDay(id);
+                    setLoading(true);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                    historyDay === id
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <Link
+              to="/app/reports"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-200 text-xs font-bold text-blue-700 transition whitespace-nowrap"
+            >
+              Older bills in Reports <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+      )}
+
       {/* Sub-status Filter + Search (Live & History) */}
       {view !== 'cashier' && (
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -567,7 +653,9 @@ function OrdersPage() {
                 : 'No served bills waiting to pay'
               : view === 'live'
               ? 'No live orders right now'
-              : 'No paid bills yet'
+              : historyDay === 'today'
+              ? 'No paid bills today yet'
+              : 'No paid bills yesterday'
           }
           description={
             view === 'cashier'
@@ -576,7 +664,7 @@ function OrdersPage() {
                 : 'Orders move here automatically once marked Serve & Complete in Live Orders.'
               : view === 'live'
               ? 'All caught up! Incoming QR orders and unpaid kitchen orders will appear here automatically.'
-              : 'Completed counter POS bills and paid orders will show up here for easy receipt reprinting.'
+              : 'For older bills, use the Older bills in Reports link above.'
           }
         />
       ) : view === 'cashier' ? (
@@ -916,85 +1004,128 @@ function OrdersPage() {
           })}
         </div>
       ) : (
-        /* Paid Bills — Read-Only History */
-        <div className="sd-panel overflow-hidden">
-          <div className={`hidden xl:grid ${COLS} px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500`}>
-            <span>Bill / Order</span>
-            <span>Type / Table</span>
-            <span>Items</span>
-            <span className="text-right">Total</span>
-            <span>Payment</span>
-            <span>Status</span>
-            <span>Receipt</span>
-          </div>
-          <ul className="divide-y divide-slate-100">
-            {orderedList.map((order) => (
-              <li
+        /* Paid Bills — Card-Based History (Today by default) */
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+          {orderedList.map((order) => {
+            const sourceMeta = getSourceMeta(order);
+            const SourceIcon = sourceMeta.icon;
+            const isCancelled = order.status === 'cancelled';
+            const isPaid = order.paymentStatus === 'paid';
+            const topBorder = isCancelled
+              ? 'border-t-rose-400'
+              : isPaid
+              ? 'border-t-emerald-500'
+              : 'border-t-amber-500';
+            const shortCode = order.billNumber || String(order.orderNumber || '').split('-').pop();
+
+            return (
+              <article
                 key={order._id}
-                className={`px-4 py-3 grid grid-cols-2 gap-x-4 gap-y-2 items-start ${XL_COLS}`}
+                className={`sd-panel border-t-4 ${topBorder} p-4 flex flex-col justify-between gap-3 transition hover:shadow-md ${
+                  isCancelled ? 'opacity-80' : ''
+                }`}
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 break-words">
-                    {order.billNumber || order.orderNumber}
-                  </p>
-                  <p className="text-xs text-slate-500">{formatDateTime(order.createdAt)}</p>
-                </div>
-                <div className="min-w-0 text-right xl:text-left">
-                  <p className="text-sm font-semibold text-slate-900">
-                    {order.tableNumber ? `Table ${order.tableNumber}` : getOrderTypeLabel(order.orderType)}
-                  </p>
-                  <p className="text-xs text-slate-500 truncate">
-                    {getOrderTypeLabel(order.orderType)}
-                    {order.customerName ? ` · ${order.customerName}` : ''}
-                    {order.customerPhone ? ` (${order.customerPhone})` : ''}
-                    {order.rating ? ` · ${order.rating}★` : ''}
-                  </p>
-                </div>
-                <div className="col-span-2 xl:col-span-1 min-w-0 text-sm text-slate-700">
-                  {(order.items || []).map((item, idx) => (
-                    <p key={idx}>
-                      {item.quantity}× {item.name}
-                      {item.variantName ? ` (${item.variantName})` : ''}
+                <div className="space-y-3">
+                  {/* Header: Table / Type + Total */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-xl font-bold tracking-tight text-slate-900 truncate">
+                        {order.tableNumber ? `Table ${order.tableNumber}` : getOrderTypeLabel(order.orderType)}
+                      </h3>
+                      <p className="text-xs font-medium text-slate-500 mt-0.5 truncate">
+                        {shortCode} · {formatDateTime(order.createdAt)}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p
+                        className={`text-xl font-extrabold tabular-nums leading-tight ${
+                          isCancelled ? 'text-slate-400 line-through' : 'text-emerald-700'
+                        }`}
+                      >
+                        {formatMoney(order.grandTotal, sym)}
+                      </p>
+                      <div className="mt-1">
+                        <StatusBadge status={isCancelled ? 'cancelled' : order.status} />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Badges Row */}
+                  <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500">
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-semibold ${sourceMeta.cls}`}>
+                      <SourceIcon className="w-3 h-3" />
+                      {sourceMeta.label}
+                    </span>
+                    <StatusBadge
+                      status={order.paymentStatus}
+                      label={
+                        order.paymentMethod && order.paymentMethod !== 'pending'
+                          ? `${order.paymentMethod.toUpperCase()} • ${order.paymentStatus}`
+                          : order.paymentStatus
+                      }
+                    />
+                    {order.rating ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-700 font-bold">
+                        {order.rating}★
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {order.customerName && (
+                    <p className="text-xs text-slate-600 truncate">
+                      Guest: <strong className="text-slate-900">{order.customerName}</strong>
+                      {order.customerPhone ? ` · ${order.customerPhone}` : ''}
                     </p>
-                  ))}
-                  {order.notes && <p className="mt-1 text-xs font-semibold text-amber-800">Note: {order.notes}</p>}
-                </div>
-                <p className="text-base xl:text-sm font-semibold text-slate-900 tabular-nums xl:text-right">
-                  {formatMoney(order.grandTotal, sym)}
-                </p>
-                <div className="text-right xl:text-left">
-                  <StatusBadge status={order.paymentStatus} />
-                  {order.paymentMethod !== 'pending' && (
-                    <p className="text-xs text-slate-500 uppercase mt-0.5">{order.paymentMethod}</p>
+                  )}
+
+                  {/* Item Summary */}
+                  <ul className="pt-2.5 border-t border-slate-100 space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                    {(order.items || []).map((item, idx) => (
+                      <li key={idx} className="flex items-baseline justify-between gap-2 text-sm">
+                        <span className="text-slate-800 truncate">
+                          <strong className="text-slate-900 tabular-nums mr-1.5">{item.quantity}×</strong>
+                          {item.name}
+                          {item.variantName ? ` (${item.variantName})` : ''}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-500 tabular-nums shrink-0">
+                          {formatMoney(item.lineTotal, sym)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {order.notes && (
+                    <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+                      Note: {order.notes}
+                    </p>
                   )}
                 </div>
-                <div className="col-span-2 xl:col-span-1">
-                  <StatusBadge status={order.status} />
-                </div>
-                <div className="col-span-2 xl:col-span-1 flex flex-wrap gap-1.5">
+
+                {/* Actions */}
+                <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setReceiptOrder(order)}
-                    className="sd-btn-secondary !py-1.5 !px-3 !text-xs"
+                    className="sd-btn-secondary flex-1 !py-2 !px-3 !text-xs"
                   >
-                    <Receipt className="w-3.5 h-3.5" /> Receipt
+                    <Receipt className="w-3.5 h-3.5" /> View / Print Bill
                   </button>
-                  {order.paymentStatus !== 'paid' && order.status !== 'cancelled' && canCollectPayment && (
+                  {order.paymentStatus !== 'paid' && !isCancelled && canCollectPayment && (
                     <button
                       type="button"
                       onClick={() => {
                         setCompleteOnPay(true);
                         setPayingOrder(order);
                       }}
-                      className="sd-btn-primary !py-1.5 !px-3 !text-xs"
+                      className="sd-btn-primary !py-2 !px-3 !text-xs"
                     >
                       <CreditCard className="w-3.5 h-3.5" /> Pay
                     </button>
                   )}
                 </div>
-              </li>
-            ))}
-          </ul>
+              </article>
+            );
+          })}
         </div>
       )}
 
