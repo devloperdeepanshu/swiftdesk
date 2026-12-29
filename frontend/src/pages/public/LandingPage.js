@@ -1,34 +1,60 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { ArrowRight, Check, ChevronDown, ChevronRight, Mail, Menu, MessageCircle, Phone, Send, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ChefHat,
+  ChevronDown,
+  ChevronRight,
+  CreditCard,
+  Mail,
+  Menu,
+  MessageCircle,
+  Phone,
+  QrCode,
+  Send,
+  ShieldCheck,
+  Smartphone,
+  Wallet,
+  X,
+} from 'lucide-react';
 import ChaosToOrder from '../../components/marketing/ChaosToOrder';
 import { usePageMeta } from '../../utils/seo';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
-import { DashboardPreview, KdsDemo, OrdersPreview, PosDemo, QrPreview, TablesPreview } from '../../components/marketing/previews';
+import {
+  DashboardPreview,
+  KdsDemo,
+  OrdersPreview,
+  PosDemo,
+  QrPreview,
+  TablesPreview,
+} from '../../components/marketing/previews';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { getEmailSuggestion } from '../../utils/emailValidation';
 
 const FAQS = [
   {
-    q: 'Can multiple restaurants use SwiftDesk on the same platform?',
-    a: 'Yes. SwiftDesk is engineered with strict multi-tenant isolation. Each restaurant has a completely private workspace for its orders, menu, staff, tables, bills, and reports.',
+    q: 'Do I need a credit card or commitment for the 14-day trial?',
+    a: 'No. Start with your restaurant email and phone, explore every feature for 14 days, and pay only when you choose to continue. There is zero auto-debit.',
   },
   {
     q: 'Do customers need to install an app or sign up to order via QR?',
-    a: 'No. Customers simply scan the table QR code with their phone camera, browse your live menu, place their order, and track preparation status in real time.',
+    a: 'No. Guests simply scan the table QR code with their phone camera, pick dishes, place their order, and track preparation live.',
   },
   {
-    q: 'Can I restrict what cashiers and kitchen staff can access?',
-    a: 'Yes. Every role (Owner, Manager, Cashier, Kitchen Staff) is enforced on the backend API so staff only see and perform actions permitted for their role.',
+    q: 'Will my cashier and kitchen staff actually find it easy to use?',
+    a: 'Yes. The POS is built for one-tap billing, Live Orders keeps incoming tickets clean, and the Cashier / To Pay desk only shows served bills ready to collect.',
   },
   {
-    q: 'Does SwiftDesk work on tablets and mobile phones?',
-    a: 'Yes. The entire platform is responsive across desktop billing counters, kitchen tablets, and mobile phones, with branded phone app support on Growth & Pro plans.',
+    q: 'Is my restaurant data kept private from other businesses?',
+    a: 'Yes. Every restaurant runs in a strictly isolated workspace verified on the backend — your orders, bills, menu, tables, and staff are visible only to your team.',
   },
   {
-    q: 'How does billing and receipt sharing work?',
-    a: 'SwiftDesk supports Cash, UPI, Card, and manual payment methods with automatic tax, discount, and round-off math, printable 80mm thermal receipts, text download, and one-tap sharing.',
+    q: 'What devices does SwiftDesk work on?',
+    a: 'Any desktop, laptop, tablet, or mobile phone with a browser. Growth and Pro plans also include branded phone app access.',
   },
 ];
 
@@ -40,7 +66,7 @@ const NAV = [
   ['#contact', 'Contact'],
 ];
 
-const EMAIL = 'shiftdeskcontact@gmail.com';
+const EMAIL = 'swiftdeskcontact@gmail.com';
 const PHONE = '+91 8708878008';
 const CONTACTS = [
   { icon: Mail, label: 'Email', value: EMAIL, href: `mailto:${EMAIL}` },
@@ -48,53 +74,84 @@ const CONTACTS = [
   { icon: MessageCircle, label: 'WhatsApp', value: PHONE, href: 'https://wa.me/918708878008' },
 ];
 
+const ROLE_HIGHLIGHTS = [
+  { icon: CreditCard, label: 'Fast Counter POS', text: 'One-tap GST billing & receipts' },
+  { icon: QrCode, label: 'Table QR Ordering', text: 'Zero app install for guests' },
+  { icon: ChefHat, label: 'Kitchen Screen', text: 'Live tickets on every plan' },
+  { icon: Wallet, label: 'Cashier / To Pay', text: 'Collect served bills in 1 tap' },
+];
+
 const SHOWCASE = [
   {
     id: 'pos',
     label: 'POS Billing',
     title: 'One-Touch Fast POS Billing',
-    text: 'Tap dishes, pick Cash/UPI/Card, and finish the bill in seconds — with automatic GST, discounts, and printable 80mm receipts.',
-    points: ['One-tap item add with sizes & extras', 'Item & bill discounts with GST', 'Instant Cash, UPI, Card or Other billing'],
+    text: 'Tap dishes, pick Cash, UPI, or Card, and complete the bill in seconds — with automatic GST, discounts, and printable 80mm receipts.',
+    points: [
+      'One-tap item add with sizes & extras',
+      'Instant counter completion (zero kitchen clutter)',
+      'Cash, UPI, Card & Other payment tracking',
+    ],
     Preview: PosDemo,
   },
   {
     id: 'qr',
     label: 'QR Menu',
     title: 'Table-Specific QR Ordering',
-    text: 'Guests scan the code at their table, browse your live menu, place orders with zero app download, and track food live.',
-    points: ['Orders auto-attach to the exact table', 'No app install or customer sign-up', 'Live menu updates straight from your dashboard'],
+    text: 'Guests scan their table QR code, browse your live menu, place orders without signing up, and track preparation in real time.',
+    points: [
+      'Orders automatically attach to the right table',
+      'Optional area check to stop fake outside orders',
+      'Menu updates appear live straight away',
+    ],
     Preview: QrPreview,
   },
   {
     id: 'orders',
     label: 'Cashier & Orders',
     title: 'Clean Live Orders & Cashier Desk',
-    text: 'Keep active kitchen orders separate from served bills waiting to pay. Collect payment in one tap once the food is served.',
-    points: ['Separate Live Orders, To Pay & Paid Bills', 'One-tap Cash / UPI / Card collection', 'Instant receipt preview & reprint'],
+    text: 'Cooking tickets stay in Live Orders. Only served unpaid bills move to Cashier / To Pay — so counter staff never get confused.',
+    points: [
+      'Separate Live Orders, To Pay & Paid Bills',
+      '1-tap Cash, UPI, or Card collection',
+      'Unpaid tables stay open until settled',
+    ],
     Preview: OrdersPreview,
   },
   {
     id: 'kds',
     label: 'Kitchen Screen',
     title: 'Live Kitchen Display System (KDS)',
-    text: 'Every QR or counter-sent ticket lands in the kitchen live. Cooks move orders from New → Preparing → Ready with one tap.',
-    points: ['Big readable table headers & notes', 'Included on Starter, Growth & Pro', 'Runs smoothly on any tablet or phone'],
+    text: 'Incoming QR and counter-sent orders land straight on the kitchen screen. Cooks move tickets from New to Preparing to Ready in one tap.',
+    points: [
+      'Huge readable table headers & order notes',
+      'Included on Starter, Growth & Pro plans',
+      'Works on any tablet, phone, or monitor',
+    ],
     Preview: KdsDemo,
   },
   {
     id: 'tables',
     label: 'Tables',
     title: 'Smart Table Management',
-    text: 'See which tables are free, occupied, or waiting to pay. Every table comes with its own unique printable QR code.',
-    points: ['Zones, seating & live status', 'Unpaid tables stay open until settled', 'Downloadable QR code per table'],
+    text: 'Track which tables are free, cooking, or ready to collect. Every table comes with a unique printable QR code.',
+    points: [
+      'Zones, seating & real-time table status',
+      'Unpaid bill alerts prevent missed payments',
+      'Downloadable QR code for every table',
+    ],
     Preview: TablesPreview,
   },
   {
     id: 'dashboard',
     label: 'Dashboard',
     title: 'Clear Daily Overview',
-    text: 'Open SwiftDesk and immediately see today’s revenue, total orders, pending bills, and payment split — zero clutter.',
-    points: ['Real figures straight from your database', 'Staff-wise & date-range sales reports', 'CSV & Excel exports on Growth & Pro'],
+    text: 'Sign in and immediately see today’s revenue, total orders, pending bills, and payment split — built with zero clutter.',
+    points: [
+      'Real numbers directly from your database',
+      'Date-range & staff-wise sales reports',
+      'CSV & Excel exports on Growth & Pro',
+    ],
     Preview: DashboardPreview,
   },
 ];
@@ -108,7 +165,7 @@ const FLOW = [
 
 const SEO = {
   title: 'SwiftDesk — Restaurant POS, QR Ordering & Kitchen Display Software',
-  description: 'Restaurant and café management software: fast POS billing with GST, table QR ordering, kitchen display system, table management and sales reports.',
+  description: 'Simple restaurant and café software: fast POS billing with GST, table QR ordering, kitchen display screen, cashier desk and sales reports.',
   path: '/',
   jsonLd: {
     '@context': 'https://schema.org',
@@ -123,17 +180,17 @@ function PlanSkeleton() {
   return (
     <div className="sd-card p-6 flex flex-col animate-pulse" aria-hidden="true">
       <div className={`${bar} h-6 w-24`} />
-      <div className={`${bar} h-3 w-3/4 mt-3`} />
+      <div className={`${bar} h-3.5 w-4/5 mt-3`} />
       <div className={`${bar} h-9 w-36 mt-6`} />
-      <div className={`${bar} h-3 w-32 mt-2 mb-4`} />
-      <div className="grid grid-cols-3 gap-1.5 mb-3">
-        {[0, 1, 2].map((i) => <div key={i} className="h-12 rounded-lg bg-slate-100" />)}
+      <div className={`${bar} h-3 w-36 mt-2 mb-4`} />
+      <div className="grid grid-cols-3 gap-2 mb-4">
+        {[0, 1, 2].map((i) => <div key={i} className="h-14 rounded-lg bg-slate-100" />)}
       </div>
-      <div className={`${bar} h-5 w-4/5 mb-4`} />
-      <div className="space-y-3.5 flex-1 mb-6">
-        {['w-5/6', 'w-2/3', 'w-3/4', 'w-1/2', 'w-4/5', 'w-2/3'].map((w, i) => <div key={i} className={`${bar} h-3 ${w}`} />)}
+      <div className={`${bar} h-5 w-4/5 mb-5`} />
+      <div className="space-y-3 flex-1 mb-6">
+        {['w-5/6', 'w-2/3', 'w-3/4', 'w-1/2', 'w-4/5'].map((w, i) => <div key={i} className={`${bar} h-3.5 ${w}`} />)}
       </div>
-      <div className={`${bar} h-10 w-full`} />
+      <div className={`${bar} h-11 w-full`} />
     </div>
   );
 }
@@ -142,9 +199,11 @@ function LandingPage() {
   usePageMeta(SEO);
   const toast = useToast();
   const [plans, setPlans] = useState([]);
+  const [plansError, setPlansError] = useState(false);
   const [billingCycle, setBillingCycle] = useState('monthly');
   const [activeFeature, setActiveFeature] = useState('pos');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [supportSent, setSupportSent] = useState(false);
   const [supportForm, setSupportForm] = useState({
     name: '',
     email: '',
@@ -155,20 +214,33 @@ function LandingPage() {
   });
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
+  const contactEmailSuggestion = useMemo(() => getEmailSuggestion(supportForm.email), [supportForm.email]);
+
+  function loadPlans() {
+    setPlansError(false);
     api
       .get('/subscriptions/plans')
       .then((res) => {
         if (res.data?.success) setPlans(res.data.data || []);
+        else setPlansError(true);
       })
-      .catch(() => {});
+      .catch(() => setPlansError(true));
+  }
+
+  useEffect(() => {
+    loadPlans();
   }, []);
 
   async function handleSupportSubmit(e) {
     e.preventDefault();
+    if (contactEmailSuggestion) {
+      toast.error(`Did you mean ${contactEmailSuggestion.suggestedEmail}? Please fix the email typo.`);
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await api.post('/support', supportForm);
+      setSupportSent(true);
       toast.success(res.data?.message || 'Message sent to SwiftDesk support.');
       setSupportForm({ name: '', email: '', phone: '', businessName: '', subject: '', message: '' });
     } catch (err) {
@@ -178,7 +250,9 @@ function LandingPage() {
     }
   }
 
-  const currentTab = SHOWCASE.find((s) => s.id === activeFeature) || SHOWCASE[0];
+  const currentIdx = SHOWCASE.findIndex((s) => s.id === activeFeature);
+  const currentTab = SHOWCASE[currentIdx >= 0 ? currentIdx : 0];
+  const nextTab = SHOWCASE[(currentIdx + 1) % SHOWCASE.length];
   const ActivePreview = currentTab.Preview;
 
   return (
@@ -187,20 +261,23 @@ function LandingPage() {
         {/* Sticky Clean Header */}
         <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <a href="#top"><SwiftDeskLogo size="sm" theme="light" /></a>
-            <nav className="hidden md:flex gap-7 text-sm font-medium text-slate-600">
+            <a href="#top" aria-label="SwiftDesk Home"><SwiftDeskLogo size="sm" theme="light" /></a>
+            <nav className="hidden md:flex gap-7 text-sm font-medium text-slate-600" aria-label="Main navigation">
               {NAV.map(([href, label]) => (
                 <a key={href} href={href} className="hover:text-slate-900 transition">{label}</a>
               ))}
             </nav>
-            <div className="flex items-center gap-2">
-              <Link to="/login" className="sd-btn-ghost">Login</Link>
-              <Link to="/register" className="sd-btn-primary !py-2 hidden sm:inline-flex">Start Free Trial</Link>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <Link to="/login" className="sd-btn-ghost !px-2.5 sm:!px-3">Login</Link>
+              <Link to="/register" className="sd-btn-primary !py-2 !px-3 sm:!px-4 !text-xs sm:!text-sm">
+                <span className="sm:hidden">Start Free</span>
+                <span className="hidden sm:inline">Start Free Trial</span>
+              </Link>
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
                 className="md:hidden p-2 rounded-lg hover:bg-slate-100"
-                aria-label="Menu"
+                aria-label="Toggle menu"
                 aria-expanded={menuOpen}
               >
                 {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -214,6 +291,7 @@ function LandingPage() {
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
                 className="md:hidden overflow-hidden border-t border-slate-100 bg-white"
+                aria-label="Mobile navigation"
               >
                 <div className="px-4 py-3 space-y-1">
                   {NAV.map(([href, label]) => (
@@ -231,7 +309,7 @@ function LandingPage() {
                     onClick={() => setMenuOpen(false)}
                     className="sd-btn-primary w-full mt-2"
                   >
-                    Start Free Trial
+                    Start 14-Day Free Trial
                   </Link>
                 </div>
               </motion.nav>
@@ -239,87 +317,122 @@ function LandingPage() {
           </AnimatePresence>
         </header>
 
-        {/* Crisp Hero */}
-        <section className="px-4 sm:px-6 pt-12 sm:pt-16 pb-14 text-center">
+        {/* Hero Section */}
+        <section className="px-4 sm:px-6 pt-10 sm:pt-16 pb-14 text-center">
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
             <span className="inline-flex items-center px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-700 mb-4">
-              For Restaurants, Cafés & Bakeries
+              Built for Restaurants, Cafés &amp; Bakeries
             </span>
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-slate-900 max-w-4xl mx-auto">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-slate-900 max-w-4xl mx-auto leading-[1.12]">
               One Platform. Every Order.
             </h1>
-            <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
-              Fast POS billing, table QR ordering, live kitchen screen, and simple daily reports — built so any staff member can use it on day one.
+            <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-[60ch] mx-auto leading-relaxed">
+              Run fast counter billing, table QR ordering, kitchen tickets, and cashier payments from one simple screen your whole team learns in minutes.
             </p>
             <div className="mt-7 flex flex-col sm:flex-row justify-center gap-3">
-              <Link to="/register" className="sd-btn-primary !px-6 !py-3">
+              <Link to="/register" className="sd-btn-primary !px-6 !py-3 !text-base">
                 Start 14-Day Free Trial <ArrowRight className="w-4 h-4" />
               </Link>
-              <a href="#pricing" className="sd-btn-secondary !px-6 !py-3">See Pricing</a>
+              <a href="#pricing" className="sd-btn-secondary !px-6 !py-3 !text-base">See Pricing</a>
             </div>
-            <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
-              <span className="inline-flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-600" /> 14-day free trial</span>
-              <span className="inline-flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-600" /> No card required</span>
-              <span className="inline-flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-600" /> Works on phone, tablet & PC</span>
+            <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs sm:text-sm font-medium text-slate-600">
+              <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4 text-emerald-600" /> 14-day free trial</span>
+              <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4 text-emerald-600" /> No card required</span>
+              <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4 text-emerald-600" /> Setup in 5 minutes</span>
             </div>
           </motion.div>
-          <div className="max-w-5xl mx-auto mt-10"><DashboardPreview /></div>
+
+          {/* 4 Instant Role Highlights */}
+          <div className="max-w-5xl mx-auto mt-10 grid grid-cols-2 lg:grid-cols-4 gap-3 text-left">
+            {ROLE_HIGHLIGHTS.map(({ icon: Icon, label, text }) => (
+              <div key={label} className="sd-panel p-3.5 sm:p-4 flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+                  <Icon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900 leading-snug">{label}</p>
+                  <p className="text-xs text-slate-600 mt-0.5 leading-snug">{text}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="max-w-5xl mx-auto mt-8"><DashboardPreview /></div>
         </section>
 
-        {/* Simple Interactive Before / After (No Scroll Trap!) */}
+        {/* Interactive Before / After */}
         <ChaosToOrder />
 
-        {/* Clean Tabbed Product Tour (Zero Scroll Fatigue) */}
+        {/* Interactive Tabbed Product Tour */}
         <section id="product" className="scroll-mt-16 px-4 sm:px-6 py-14 sm:py-16">
           <div className="max-w-6xl mx-auto">
             <div className="text-center max-w-2xl mx-auto">
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                Everything you need, nothing confusing
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 leading-tight">
+                Try how SwiftDesk works
               </h2>
-              <p className="mt-2 text-sm sm:text-base text-slate-600">
-                Pick a module below to preview how your team runs daily operations.
+              <p className="mt-2 text-base text-slate-600 leading-relaxed">
+                Tap any tab below — POS Billing and Cashier Desk are interactive previews.
               </p>
             </div>
 
-            <div className="mt-7 flex gap-2 overflow-x-auto pb-2 justify-start sm:justify-center">
-              {SHOWCASE.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveFeature(tab.id)}
-                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap border transition ${
-                    activeFeature === tab.id
-                      ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
-                      : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300 hover:text-slate-900'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            <div className="mt-7 flex gap-2 overflow-x-auto pb-2 justify-start sm:justify-center" role="tablist" aria-label="Product modules">
+              {SHOWCASE.map((tab) => {
+                const active = activeFeature === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveFeature(tab.id)}
+                    className={`relative px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap border transition ${
+                      active
+                        ? 'border-blue-600 text-white'
+                        : 'bg-white border-slate-200 text-slate-700 hover:border-blue-300'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="activeFeatureTab"
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                        className="absolute inset-0 rounded-full bg-blue-600 shadow-sm"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <motion.div
               key={currentTab.id}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25 }}
+              transition={{ duration: 0.22 }}
               className="mt-6 sd-panel p-5 sm:p-8 grid lg:grid-cols-5 gap-8 items-center"
             >
               <div className="lg:col-span-2 space-y-4">
-                <h3 className="text-2xl font-bold tracking-tight text-slate-900">{currentTab.title}</h3>
+                <h3 className="text-2xl font-bold tracking-tight text-slate-900 leading-tight">{currentTab.title}</h3>
                 <p className="text-sm sm:text-base text-slate-600 leading-relaxed">{currentTab.text}</p>
                 <ul className="space-y-2.5">
                   {currentTab.points.map((p) => (
-                    <li key={p} className="flex gap-2.5 text-sm text-slate-700">
+                    <li key={p} className="flex gap-2.5 text-sm text-slate-700 leading-snug">
                       <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                       <span>{p}</span>
                     </li>
                   ))}
                 </ul>
-                <div className="pt-2">
-                  <Link to="/register" className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:underline">
-                    Try this free for 14 days <ArrowRight className="w-4 h-4" />
+                <div className="pt-2 flex flex-wrap items-center gap-4">
+                  <Link to="/register" className="sd-btn-primary !py-2 !px-4 !text-sm">
+                    Try Free <ArrowRight className="w-4 h-4" />
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() => setActiveFeature(nextTab.id)}
+                    className="text-sm font-semibold text-blue-700 hover:underline"
+                  >
+                    Next: {nextTab.label} →
+                  </button>
                 </div>
               </div>
               <div className="lg:col-span-3 min-w-0">
@@ -329,7 +442,7 @@ function LandingPage() {
           </div>
         </section>
 
-        {/* Simple 4-Step Workflow */}
+        {/* Simple 4-Step Flow with Arrow Connectors */}
         <section id="workflow" className="scroll-mt-16 px-4 sm:px-6 py-12 sm:py-16 bg-slate-50 border-t border-slate-200">
           <div className="max-w-5xl mx-auto">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 text-center">
@@ -340,7 +453,6 @@ function LandingPage() {
                 <li key={num} className="sd-panel p-5 relative">
                   {i < FLOW.length - 1 && (
                     <>
-                      {/* Side by side: line and arrow to the next step number. Stacked: a short drop line. */}
                       <span
                         aria-hidden="true"
                         className={`absolute z-10 top-9 -translate-y-1/2 left-[3.75rem] -right-8 hidden items-center text-blue-300 ${
@@ -357,25 +469,29 @@ function LandingPage() {
                     {num}
                   </span>
                   <p className="mt-3 text-base font-bold text-slate-900">{title}</p>
-                  <p className="mt-1 text-sm text-slate-600">{text}</p>
+                  <p className="mt-1 text-sm text-slate-600 leading-relaxed">{text}</p>
                 </li>
               ))}
             </ol>
           </div>
         </section>
 
-        {/* Pricing */}
+        {/* Transparent Pricing */}
         <section id="pricing" className="scroll-mt-16 px-4 sm:px-6 py-16 sm:py-20 bg-white border-y border-slate-200">
           <div className="max-w-6xl mx-auto">
             <div className="text-center mb-10">
-              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900">Simple, transparent pricing</h2>
-              <p className="mt-2 text-sm text-slate-600">Every plan includes a 14-day free trial and Kitchen Screen (KDS).</p>
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
+                Simple, transparent pricing
+              </h2>
+              <p className="mt-2 text-base text-slate-600 max-w-xl mx-auto">
+                Every plan includes a 14-day free trial, table QR ordering, and the Kitchen Screen (KDS).
+              </p>
               <div className="mt-5 inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200">
                 <button
                   type="button"
                   onClick={() => setBillingCycle('monthly')}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition ${
-                    billingCycle === 'monthly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                  className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                    billingCycle === 'monthly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                   }`}
                 >
                   Monthly
@@ -383,99 +499,148 @@ function LandingPage() {
                 <button
                   type="button"
                   onClick={() => setBillingCycle('yearly')}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition ${
-                    billingCycle === 'yearly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                  className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                    billingCycle === 'yearly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                   }`}
                 >
-                  Yearly (Save 2 mo)
+                  Yearly <span className="text-emerald-700">· Save 2 months</span>
                 </button>
               </div>
             </div>
 
-            {plans.length === 0 && <p className="sr-only" role="status">Loading plans...</p>}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {plans.length === 0 && [0, 1, 2].map((i) => <PlanSkeleton key={i} />)}
-              {plans.map((plan) => {
-                const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
-                return (
-                  <div
-                    key={plan.code}
-                    className={`sd-card p-6 flex flex-col ${plan.isHighlighted ? '!border-blue-600 ring-1 ring-blue-100' : ''}`}
-                  >
-                    {plan.isHighlighted && (
-                      <span className="self-start text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 mb-3">
-                        Most Popular
-                      </span>
-                    )}
-                    <h3 className="text-xl font-bold text-slate-900">{plan.name}</h3>
-                    <p className="text-xs text-slate-500 mt-1">{plan.description}</p>
-                    <div className="mt-5 mb-4">
-                      <span className="text-3xl font-bold text-slate-900">₹{Number(price).toLocaleString('en-IN')}</span>
-                      <span className="text-xs text-slate-500"> / {billingCycle === 'yearly' ? 'year' : 'month'}</span>
-                      {plan.trialDays > 0 && (
-                        <p className="text-[11px] text-blue-600 font-medium mt-1">
-                          Includes {plan.trialDays}-day free trial
-                        </p>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-3 gap-1.5 mb-3 text-center">
-                      <div className="rounded-lg bg-slate-50 border border-slate-100 py-1.5">
-                        <p className="text-xs font-bold text-slate-900 tabular-nums">{plan.limits?.maxStaff || '-'}</p>
-                        <p className="text-[10px] text-slate-500">Staff</p>
-                      </div>
-                      <div className="rounded-lg bg-slate-50 border border-slate-100 py-1.5">
-                        <p className="text-xs font-bold text-slate-900 tabular-nums">{plan.limits?.maxTables || '-'}</p>
-                        <p className="text-[10px] text-slate-500">Tables</p>
-                      </div>
-                      <div className="rounded-lg bg-slate-50 border border-slate-100 py-1.5">
-                        <p className="text-xs font-bold text-slate-900 tabular-nums">{plan.limits?.maxMenuItems || '-'}</p>
-                        <p className="text-[10px] text-slate-500">Dishes</p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 mb-4">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${plan.modules?.kds ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
-                        {plan.modules?.kds ? '✓ Kitchen Screen' : 'No KDS'}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${plan.modules?.exports ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
-                        {plan.modules?.exports ? '✓ Excel/CSV' : 'No Exports'}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${plan.modules?.mobileApp ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
-                        {plan.modules?.mobileApp ? '✓ Branded App' : 'No App'}
-                      </span>
-                    </div>
-                    <ul className="space-y-2.5 flex-1 mb-6">
-                      {(plan.features || []).map((f) => (
-                        <li key={f} className="flex items-start gap-2 text-xs text-slate-700">
-                          <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <Link
-                      to={`/register?plan=${plan.code}`}
-                      className={plan.isHighlighted ? 'sd-btn-primary w-full' : 'sd-btn-secondary w-full'}
+            {plans.length === 0 && !plansError && (
+              <>
+                <p className="sr-only" role="status">Loading plans...</p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {[0, 1, 2].map((i) => <PlanSkeleton key={i} />)}
+                </div>
+              </>
+            )}
+
+            {plansError && plans.length === 0 && (
+              <div className="sd-panel p-8 text-center space-y-3 max-w-md mx-auto">
+                <p className="text-sm font-semibold text-slate-900">Could not load live plans right now.</p>
+                <button type="button" onClick={loadPlans} className="sd-btn-secondary">
+                  Retry loading plans
+                </button>
+              </div>
+            )}
+
+            {plans.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {plans.map((plan) => {
+                  const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+                  const monthlyEq = Math.round(Number(plan.yearlyPrice || 0) / 12);
+                  const savings = Math.max(0, Number(plan.monthlyPrice || 0) * 12 - Number(plan.yearlyPrice || 0));
+
+                  return (
+                    <div
+                      key={plan.code}
+                      className={`sd-card p-6 flex flex-col ${
+                        plan.isHighlighted ? '!border-blue-600 ring-2 ring-blue-100' : ''
+                      }`}
                     >
-                      Start Free Trial
-                    </Link>
-                  </div>
-                );
-              })}
+                      <div className="flex items-center justify-between gap-2 min-h-[24px] mb-2">
+                        <h3 className="text-xl font-bold text-slate-900">{plan.name}</h3>
+                        {plan.isHighlighted && (
+                          <span className="text-[11px] font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                            Most Popular
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-slate-600 leading-relaxed min-h-[42px]">{plan.description}</p>
+
+                      <div className="mt-5 mb-4">
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-3xl font-bold text-slate-900 tabular-nums">
+                            ₹{Number(price).toLocaleString('en-IN')}
+                          </span>
+                          <span className="text-sm text-slate-500">
+                            / {billingCycle === 'yearly' ? 'year' : 'month'}
+                          </span>
+                        </div>
+                        {billingCycle === 'yearly' && savings > 0 ? (
+                          <p className="text-xs font-semibold text-emerald-700 mt-1">
+                            ₹{monthlyEq.toLocaleString('en-IN')}/mo effective · Save ₹{savings.toLocaleString('en-IN')}
+                          </p>
+                        ) : (
+                          plan.trialDays > 0 && (
+                            <p className="text-xs font-semibold text-blue-700 mt-1">
+                              Includes {plan.trialDays}-day free trial
+                            </p>
+                          )
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 mb-4 text-center">
+                        <div className="rounded-lg bg-slate-50 border border-slate-100 py-2">
+                          <p className="text-sm font-bold text-slate-900 tabular-nums">{plan.limits?.maxStaff || '-'}</p>
+                          <p className="text-[11px] text-slate-500">Staff</p>
+                        </div>
+                        <div className="rounded-lg bg-slate-50 border border-slate-100 py-2">
+                          <p className="text-sm font-bold text-slate-900 tabular-nums">{plan.limits?.maxTables || '-'}</p>
+                          <p className="text-[11px] text-slate-500">Tables</p>
+                        </div>
+                        <div className="rounded-lg bg-slate-50 border border-slate-100 py-2">
+                          <p className="text-sm font-bold text-slate-900 tabular-nums">{plan.limits?.maxMenuItems || '-'}</p>
+                          <p className="text-[11px] text-slate-500">Dishes</p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 mb-5">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${plan.modules?.kds ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                          {plan.modules?.kds ? '✓ Kitchen Screen' : 'No KDS'}
+                        </span>
+                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${plan.modules?.exports ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                          {plan.modules?.exports ? '✓ Excel/CSV' : 'No Exports'}
+                        </span>
+                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${plan.modules?.mobileApp ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                          {plan.modules?.mobileApp ? '✓ Branded App' : 'No App'}
+                        </span>
+                      </div>
+
+                      <ul className="space-y-2.5 flex-1 mb-6">
+                        {(plan.features || []).map((f) => (
+                          <li key={f} className="flex items-start gap-2.5 text-sm text-slate-700 leading-snug">
+                            <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                            <span>{f}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <Link
+                        to={`/register?plan=${plan.code}`}
+                        className={plan.isHighlighted ? 'sd-btn-primary w-full !py-3' : 'sd-btn-secondary w-full !py-3'}
+                      >
+                        Start 14-Day Free Trial
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Risk-Reversal Strip */}
+            <div className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs sm:text-sm text-slate-600 font-medium">
+              <span className="inline-flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-emerald-600" /> Zero auto-debit</span>
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-emerald-600" /> Cancel anytime</span>
+              <span className="inline-flex items-center gap-1.5"><Smartphone className="w-4 h-4 text-emerald-600" /> Works on phone, tablet &amp; PC</span>
             </div>
           </div>
         </section>
 
-        {/* FAQ */}
-        <section id="faq" className="scroll-mt-16 px-4 sm:px-6 py-14">
+        {/* FAQ with Rotating Chevrons */}
+        <section id="faq" className="scroll-mt-16 px-4 sm:px-6 py-14 sm:py-16">
           <div className="max-w-3xl mx-auto">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Common questions</h2>
             <div className="mt-6 sd-panel divide-y divide-slate-100">
               {FAQS.map((f) => (
                 <details key={f.q} className="group px-5 py-4">
-                  <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-4 text-sm font-semibold text-slate-900">
+                  <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-4 text-sm sm:text-base font-semibold text-slate-900">
                     {f.q}
                     <ChevronDown aria-hidden="true" className="w-4 h-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
                   </summary>
-                  <p className="mt-2 text-sm text-slate-600 leading-relaxed">{f.a}</p>
+                  <p className="mt-2 text-sm text-slate-600 leading-relaxed max-w-[65ch]">{f.a}</p>
                 </details>
               ))}
             </div>
@@ -483,11 +648,13 @@ function LandingPage() {
         </section>
 
         {/* Contact */}
-        <section id="contact" className="scroll-mt-16 px-4 sm:px-6 py-14 bg-white border-t border-slate-200">
+        <section id="contact" className="scroll-mt-16 px-4 sm:px-6 py-14 sm:py-16 bg-white border-t border-slate-200">
           <div className="max-w-6xl mx-auto grid lg:grid-cols-5 gap-10">
             <div className="lg:col-span-2">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Talk to us</h2>
-              <p className="mt-2 text-sm text-slate-600">Questions about setting up your restaurant? Reach us directly or send a message.</p>
+              <p className="mt-2 text-sm sm:text-base text-slate-600 leading-relaxed">
+                Questions about setup, migration, or choosing the right plan? Reach us directly.
+              </p>
               <ul className="mt-5 space-y-3">
                 {CONTACTS.map(({ icon: Icon, label, value, href }) => (
                   <li key={label}>
@@ -495,12 +662,12 @@ function LandingPage() {
                       href={href}
                       target={href.startsWith('https') ? '_blank' : undefined}
                       rel="noreferrer"
-                      className="sd-panel flex items-center gap-3 p-3.5 hover:!border-blue-300"
+                      className="sd-panel flex items-center gap-3 p-3.5 hover:!border-blue-300 transition"
                     >
                       <Icon className="w-5 h-5 text-blue-600 shrink-0" />
                       <span className="min-w-0">
                         <span className="block text-xs text-slate-500">{label}</span>
-                        <span className="block text-sm font-semibold break-all">{value}</span>
+                        <span className="block text-sm font-semibold text-slate-900 break-all">{value}</span>
                       </span>
                     </a>
                   </li>
@@ -508,46 +675,89 @@ function LandingPage() {
               </ul>
             </div>
             <div className="lg:col-span-3">
-              <form onSubmit={handleSupportSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="sd-label">Your Name *</label>
-                  <input required className="sd-input" placeholder="Full name" value={supportForm.name} onChange={(e) => setSupportForm({ ...supportForm, name: e.target.value })} />
-                </div>
-                <div>
-                  <label className="sd-label">Email Address *</label>
-                  <input required type="email" className="sd-input" placeholder="you@restaurant.com" value={supportForm.email} onChange={(e) => setSupportForm({ ...supportForm, email: e.target.value })} />
-                </div>
-                <div>
-                  <label className="sd-label">Phone</label>
-                  <input className="sd-input" placeholder="+91 ..." value={supportForm.phone} onChange={(e) => setSupportForm({ ...supportForm, phone: e.target.value })} />
-                </div>
-                <div>
-                  <label className="sd-label">Restaurant / Café Name</label>
-                  <input className="sd-input" placeholder="Your business name" value={supportForm.businessName} onChange={(e) => setSupportForm({ ...supportForm, businessName: e.target.value })} />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="sd-label">Subject *</label>
-                  <input required className="sd-input" placeholder="How can we help?" value={supportForm.subject} onChange={(e) => setSupportForm({ ...supportForm, subject: e.target.value })} />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="sd-label">Message *</label>
-                  <textarea required rows={4} className="sd-input resize-none" placeholder="Share details about your question or setup needs..." value={supportForm.message} onChange={(e) => setSupportForm({ ...supportForm, message: e.target.value })} />
-                </div>
-                <div className="sm:col-span-2 flex justify-end">
-                  <button type="submit" disabled={submitting} className="sd-btn-primary !px-6">
-                    <Send className="w-4 h-4" />
-                    {submitting ? 'Sending...' : 'Send Message'}
+              {supportSent ? (
+                <div className="sd-panel p-8 text-center space-y-3 bg-emerald-50/40 border-emerald-200">
+                  <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900">Message sent!</h3>
+                  <p className="text-sm text-slate-600 max-w-md mx-auto">
+                    Thanks for reaching out. Our team will get back to you on email or phone shortly.
+                  </p>
+                  <button type="button" onClick={() => setSupportSent(false)} className="sd-btn-secondary">
+                    Send another message
                   </button>
                 </div>
-              </form>
+              ) : (
+                <form onSubmit={handleSupportSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="sd-label" htmlFor="c-name">Your Name *</label>
+                    <input id="c-name" required className="sd-input" placeholder="Full name" value={supportForm.name} onChange={(e) => setSupportForm({ ...supportForm, name: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="sd-label" htmlFor="c-email">Email Address *</label>
+                    <input id="c-email" required type="email" className={`sd-input ${contactEmailSuggestion ? '!border-amber-400' : ''}`} placeholder="you@gmail.com" value={supportForm.email} onChange={(e) => setSupportForm({ ...supportForm, email: e.target.value })} />
+                    {contactEmailSuggestion && (
+                      <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs text-amber-900">
+                        <span>Did you mean <strong>{contactEmailSuggestion.suggestedEmail}</strong>?</span>
+                        <button type="button" onClick={() => setSupportForm({ ...supportForm, email: contactEmailSuggestion.suggestedEmail })} className="font-bold text-blue-700 hover:underline">
+                          Fix it
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <label className="sd-label" htmlFor="c-phone">Phone</label>
+                    <input id="c-phone" className="sd-input" placeholder="+91 ..." value={supportForm.phone} onChange={(e) => setSupportForm({ ...supportForm, phone: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="sd-label" htmlFor="c-biz">Restaurant / Café Name</label>
+                    <input id="c-biz" className="sd-input" placeholder="Your business name" value={supportForm.businessName} onChange={(e) => setSupportForm({ ...supportForm, businessName: e.target.value })} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="sd-label" htmlFor="c-sub">Subject *</label>
+                    <input id="c-sub" required className="sd-input" placeholder="How can we help?" value={supportForm.subject} onChange={(e) => setSupportForm({ ...supportForm, subject: e.target.value })} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="sd-label" htmlFor="c-msg">Message *</label>
+                    <textarea id="c-msg" required rows={4} className="sd-input resize-none" placeholder="Share details about your question or setup needs..." value={supportForm.message} onChange={(e) => setSupportForm({ ...supportForm, message: e.target.value })} />
+                  </div>
+                  <div className="sm:col-span-2 flex justify-end">
+                    <button type="submit" disabled={submitting} className="sd-btn-primary !px-6 !py-3">
+                      <Send className="w-4 h-4" />
+                      {submitting ? 'Sending...' : 'Send Message'}
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           </div>
         </section>
 
-        <footer className="border-t border-slate-200 px-4 sm:px-6 py-8">
+        {/* Final Conversion CTA */}
+        <section className="px-4 sm:px-6 py-14 bg-slate-900 text-center">
+          <div className="max-w-2xl mx-auto">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight !text-white">
+              Ready to run a calmer, faster counter?
+            </h2>
+            <p className="mt-3 text-sm sm:text-base text-[#cbd5e1]">
+              Launch your private restaurant workspace in 5 minutes — free for 14 days.
+            </p>
+            <div className="mt-6 flex flex-col sm:flex-row justify-center gap-3">
+              <Link to="/register" className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-[#ffffff] font-semibold px-6 py-3 text-sm sm:text-base transition">
+                Start 14-Day Free Trial <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link to="/login" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-600 hover:bg-slate-800 text-[#f1f5f9] font-semibold px-6 py-3 text-sm sm:text-base transition">
+                Sign in
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <footer className="border-t border-slate-200 px-4 sm:px-6 py-8 bg-white">
           <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-slate-600">
             <SwiftDeskLogo size="sm" theme="light" />
-            <nav className="flex flex-wrap justify-center gap-5">
+            <nav className="flex flex-wrap justify-center gap-5" aria-label="Footer navigation">
               {NAV.map(([href, label]) => <a key={href} href={href} className="hover:text-slate-900">{label}</a>)}
               <Link to="/login" className="hover:text-slate-900">Login</Link>
               <Link to="/super-admin/login" className="hover:text-slate-900">Platform Admin</Link>
