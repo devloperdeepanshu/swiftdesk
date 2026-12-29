@@ -265,3 +265,38 @@ body:has(.sd-light) {
     box-shadow: none !important;
   }
 }
+
+/* SwiftDesk Logo-Pure Dark Navy 3D Public Website Canvas */
+.sd-brand-site {
+  background:
+    radial-gradient(ellipse 75% 50% at 15% -5%, rgba(22, 119, 255, 0.28), transparent 60%),
+    radial-gradient(ellipse 65% 45% at 88% 8%, rgba(0, 194, 255, 0.16), transparent 58%),
+    #020817;
+  color: #f8fafc;
+}
+.sd-brand-glass {
+  background: linear-gradient(180deg, rgba(11, 26, 61, 0.78) 0%, rgba(5, 13, 33, 0.9) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.sd-brand-btn {
+  background: linear-gradient(135deg, #0066ff 0%, #1677ff 52%, #00b4ff 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 28px -8px rgba(22, 119, 255, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 200ms ease, filter 160ms ease;
+}
+.sd-brand-btn:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 14px 34px -8px rgba(0, 180, 255, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+}
+.sd-brand-btn:active {
+  transform: scale(0.97);
+}
+.sd-brand-grid {
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
