@@ -23,6 +23,8 @@ function SwiftDeskLogo({
       <img
         src="/brand/swiftdesk-mark.png"
         alt="SwiftDesk"
+        width={148}
+        height={128}
         className={`${s.img} object-contain select-none ${
           isLight ? 'rounded-xl bg-navy-950 p-1 shadow-sm' : ''
         } ${className}`}
@@ -39,6 +41,8 @@ function SwiftDeskLogo({
       <img
         src="/brand/swiftdesk-mark.png"
         alt="SwiftDesk Logo"
+        width={148}
+        height={128}
         className={`${s.img} object-contain ${
           isLight
             ? 'rounded-xl bg-navy-950 p-1.5 shadow-sm'

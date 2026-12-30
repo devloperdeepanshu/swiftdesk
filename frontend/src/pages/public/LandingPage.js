@@ -272,7 +272,7 @@ function LandingPage() {
         {/* Calm Sticky White Header */}
         <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/90">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <a href="#top" aria-label="SwiftDesk Home">
+            <a href="#top" aria-label="SwiftDesk™ Home">
               <SwiftDeskLogo size="sm" theme="light" />
             </a>
             <nav className="hidden md:flex gap-7 text-sm font-medium text-slate-600" aria-label="Main navigation">
@@ -358,7 +358,7 @@ function LandingPage() {
                   Explore QR Menu &amp; POS
                 </a>
               </div>
-              <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs sm:text-sm font-medium text-slate-500">
+              <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs sm:text-sm font-medium text-slate-600">
                 <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4 text-blue-600" /> 14-day free trial</span>
                 <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4 text-blue-600" /> No card required</span>
                 <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4 text-blue-600" /> Setup in 5 minutes</span>
@@ -383,7 +383,7 @@ function LandingPage() {
                     <Icon className="w-4 h-4" />
                   </div>
                   <p className="text-sm font-bold text-slate-900">{label}</p>
-                  <p className="text-xs text-slate-500 mt-0.5 leading-snug">{text}</p>
+                  <p className="text-xs text-slate-600 mt-0.5 leading-snug">{text}</p>
                 </Tilt3DCard>
               ))}
             </div>
@@ -412,9 +412,11 @@ function LandingPage() {
                 return (
                   <button
                     key={tab.id}
+                    id={`tab-${tab.id}`}
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    aria-controls="panel-feature"
                     onClick={() => setActiveFeature(tab.id)}
                     className={`relative inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap border transition ${
                       active
@@ -439,6 +441,9 @@ function LandingPage() {
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentTab.id}
+                id="panel-feature"
+                role="tabpanel"
+                aria-labelledby={`tab-${currentTab.id}`}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
@@ -500,7 +505,7 @@ function LandingPage() {
                       <span aria-hidden="true" className="absolute top-full left-9 h-4 w-px bg-slate-300 sm:hidden" />
                     </>
                   )}
-                  <span className="inline-flex w-8 h-8 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-bold text-sm items-center justify-center">
+                  <span className="inline-flex w-8 h-8 rounded-full bg-blue-50 border border-blue-200 text-blue-900 font-bold text-sm items-center justify-center">
                     {num}
                   </span>
                   <p className="mt-3 text-base font-bold text-slate-900">{title}</p>
@@ -535,10 +540,10 @@ function LandingPage() {
                   type="button"
                   onClick={() => setBillingCycle('yearly')}
                   className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${
-                    billingCycle === 'yearly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                    billingCycle === 'yearly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-800'
                   }`}
                 >
-                  Yearly <span className="text-emerald-700">· Save 2 months</span>
+                  Yearly <span className="text-emerald-800">· Save 2 months</span>
                 </button>
               </div>
             </div>
@@ -698,14 +703,18 @@ function LandingPage() {
                       href={href}
                       target={href.startsWith('https') ? '_blank' : undefined}
                       rel="noreferrer"
+                      title={href.startsWith('https') ? 'Opens in a new window' : undefined}
                       className="sd-panel flex items-center gap-3.5 p-3.5 hover:!border-blue-300 transition"
                     >
                       <span className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 text-blue-700 flex items-center justify-center shrink-0">
                         <Icon className="w-5 h-5" />
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-xs text-slate-500">{label}</span>
-                        <span className="block text-sm font-semibold text-slate-900 break-all">{value}</span>
+                        <span className="block text-xs text-slate-600">{label}</span>
+                        <span className="block text-sm font-semibold text-slate-900 break-all">
+                          {value}
+                          {href.startsWith('https') && <span className="sr-only"> (opens in a new window)</span>}
+                        </span>
                       </span>
                     </a>
                   </li>
@@ -778,9 +787,10 @@ function LandingPage() {
             <nav className="flex flex-wrap justify-center gap-5" aria-label="Footer navigation">
               {NAV.map(([href, label]) => <a key={href} href={href} className="hover:text-slate-900">{label}</a>)}
               <Link to="/login" className="hover:text-slate-900">Login</Link>
+              <a href="/sitemap.html" className="hover:text-slate-900">Sitemap</a>
               <Link to="/super-admin/login" className="hover:text-slate-900">Platform Admin</Link>
             </nav>
-            <p className="text-xs text-slate-500">© {new Date().getFullYear()} SwiftDesk · Run Smart. Serve Better.</p>
+            <p className="text-xs text-slate-600">© {new Date().getFullYear()} SwiftDesk · Run Smart. Serve Better.</p>
           </div>
         </footer>
       </div>

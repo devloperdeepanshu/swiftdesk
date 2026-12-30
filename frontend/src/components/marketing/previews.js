@@ -362,9 +362,9 @@ export function QrPreview() {
     <Frame title="Customer QR Menu — try tapping">
       <div className="flex flex-col sm:flex-row items-center justify-center gap-6 py-1">
         <div className={`${box} p-4 text-center shrink-0`}>
-          <QRCodeSVG value="Sample SwiftDesk table QR" size={110} />
+          <QRCodeSVG value="Sample SwiftDesk table QR" size={110} title="Sample Table 4 QR code" aria-label="Sample Table 4 QR code" />
           <p className="text-xs font-bold text-slate-900 mt-2">Table 4</p>
-          <p className="text-[10px] text-slate-500 mt-0.5">Scan with phone camera</p>
+          <p className="text-[11px] text-slate-600 mt-0.5">Scan with phone camera</p>
         </div>
 
         {/* Clean Phone Mockup */}
@@ -372,7 +372,7 @@ export function QrPreview() {
           <div className="bg-white px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between">
             <div>
               <p className="text-xs font-bold text-slate-900">Blue Flame Café</p>
-              <p className="text-[10px] text-slate-500">Table 4 · Dine-In</p>
+              <p className="text-[11px] text-slate-600">Table 4 · Dine-In</p>
             </div>
             <div className="flex gap-1">
               {[['all', 'All'], ['veg', 'Veg'], ['beverage', 'Drinks']].map(([id, lbl]) => (
@@ -402,7 +402,7 @@ export function QrPreview() {
                       </span>
                       <p className="text-[11px] font-bold text-slate-900 truncate">{name}</p>
                     </div>
-                    <p className="text-[10px] text-slate-500 line-clamp-1 mt-0.5">{desc}</p>
+                    <p className="text-[11px] text-slate-600 line-clamp-1 mt-0.5">{desc}</p>
                     <p className="text-[11px] font-bold text-slate-900 mt-0.5 tabular-nums">₹{price}</p>
                   </div>
                   {q > 0 ? (
