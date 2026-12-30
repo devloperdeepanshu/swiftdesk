@@ -1,4 +1,10 @@
 User-agent: *
+Allow: /
+Allow: /login
+Allow: /register
+Allow: /forgot-password
+Allow: /sitemap.html
+Allow: /sitemap.xml
 Disallow: /app/
 Disallow: /super-admin
 Disallow: /m/

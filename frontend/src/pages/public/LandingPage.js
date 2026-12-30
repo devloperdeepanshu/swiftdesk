@@ -509,7 +509,7 @@ function LandingPage() {
                     {num}
                   </span>
                   <p className="mt-3 text-base font-bold text-slate-900">{title}</p>
-                  <p className="mt-1 text-sm text-slate-600 leading-relaxed">{text}</p>
+                  <p className="mt-1 text-base text-slate-600 leading-relaxed">{text}</p>
                 </li>
               ))}
             </ol>
@@ -681,7 +681,7 @@ function LandingPage() {
                     {f.q}
                     <ChevronDown aria-hidden="true" className="w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
                   </summary>
-                  <p className="mt-2 text-sm text-slate-600 leading-relaxed max-w-[65ch]">{f.a}</p>
+                  <p className="mt-2 text-base text-slate-600 leading-relaxed max-w-[65ch]">{f.a}</p>
                 </details>
               ))}
             </div>
