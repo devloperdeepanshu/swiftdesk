@@ -33,7 +33,7 @@ function ResetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sd-light">
+    <div className="min-h-screen flex items-center justify-center p-4 sd-light sd-auth">
       <div className="w-full max-w-md">
         <div className="flex justify-center mb-6">
           <Link to="/">

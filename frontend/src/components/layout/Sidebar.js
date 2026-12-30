@@ -1,10 +1,8 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { NavLink, useLocation } from 'react-router-dom';
-import {
-  LayoutDashboard, CreditCard, ShoppingBag, UtensilsCrossed, Grid3X3, ChefHat, Users,
-  BarChart3, Crown, Bell, Settings, Smartphone, History, Wallet, X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import StationLogo from '../common/StationLogo';
 import SwiftDeskLogo from '../brand/SwiftDeskLogo';
 import { useAuth } from '../../context/AuthContext';
 
@@ -16,30 +14,30 @@ const SECTIONS = [
   {
     title: 'Daily operations',
     items: [
-      { to: '/app/dashboard', label: 'Overview', icon: LayoutDashboard, roles: FRONT },
-      { to: '/app/orders', label: 'Live Orders', icon: ShoppingBag, roles: STAFF },
-      { to: '/app/orders?tab=cashier', label: 'Cashier / To Pay', icon: Wallet, roles: FRONT },
-      { to: '/app/pos', label: 'POS / Billing', icon: CreditCard, roles: FRONT },
-      { to: '/app/kds', label: 'Kitchen Display', icon: ChefHat, roles: STAFF, module: 'kds' },
-      { to: '/app/tables', label: 'Tables & QR Ordering', icon: Grid3X3, roles: FRONT },
+      { to: '/app/dashboard', label: 'Overview', logo: 'overview', tone: 'blue', roles: FRONT },
+      { to: '/app/orders', label: 'Live Orders', logo: 'orders', tone: 'lavender', roles: STAFF },
+      { to: '/app/orders?tab=cashier', label: 'Cashier / To Pay', logo: 'cashier', tone: 'green', roles: FRONT },
+      { to: '/app/pos', label: 'POS / Billing', logo: 'pos', tone: 'blue', roles: FRONT },
+      { to: '/app/kds', label: 'Kitchen Display', logo: 'kitchen', tone: 'peach', roles: STAFF, module: 'kds' },
+      { to: '/app/tables', label: 'Tables & QR Ordering', logo: 'tables', tone: 'green', roles: FRONT },
     ],
   },
   {
     title: 'Manage',
     items: [
-      { to: '/app/menu', label: 'Menu', icon: UtensilsCrossed, roles: STAFF, permission: 'manageMenu' },
-      { to: '/app/reports', label: 'Reports', icon: BarChart3, roles: STAFF, permission: 'viewReports', module: 'reports' },
-      { to: '/app/staff', label: 'Staff & Access', icon: Users, roles: ADMIN },
-      { to: '/app/activity', label: 'Activity', icon: History, roles: ADMIN },
+      { to: '/app/menu', label: 'Menu', logo: 'menu', tone: 'peach', roles: STAFF, permission: 'manageMenu' },
+      { to: '/app/reports', label: 'Reports', logo: 'reports', tone: 'lavender', roles: STAFF, permission: 'viewReports', module: 'reports' },
+      { to: '/app/staff', label: 'Staff & Access', logo: 'staff', tone: 'blue', roles: ADMIN },
+      { to: '/app/activity', label: 'Activity', logo: 'activity', tone: 'green', roles: ADMIN },
     ],
   },
   {
     title: 'Account',
     items: [
-      { to: '/app/notifications', label: 'Alerts', icon: Bell, roles: STAFF },
-      { to: '/app/mobile-app', label: 'Install App', icon: Smartphone, roles: ADMIN, module: 'mobileApp' },
-      { to: '/app/subscription', label: 'Subscription', icon: Crown, roles: ['owner'] },
-      { to: '/app/settings', label: 'Settings', icon: Settings, roles: ADMIN },
+      { to: '/app/notifications', label: 'Alerts', logo: 'alerts', tone: 'rose', roles: STAFF },
+      { to: '/app/mobile-app', label: 'Install App', logo: 'app', tone: 'blue', roles: ADMIN, module: 'mobileApp' },
+      { to: '/app/subscription', label: 'Subscription', logo: 'plan', tone: 'peach', roles: ['owner'] },
+      { to: '/app/settings', label: 'Settings', logo: 'settings', tone: 'lavender', roles: ADMIN },
     ],
   },
 ];
@@ -85,18 +83,18 @@ function Sidebar({ open, onClose }) {
             <div key={section.title}>
               <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{section.title}</p>
               <div className="space-y-0.5">
-                {items.map(({ to, label, icon: Icon, module }) => (
+                {items.map(({ to, label, logo, tone, module }) => (
                   <NavLink
                     key={to}
                     to={to}
                     onClick={onClose}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
-                        isNavItemActive(to, isActive) ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900'
+                      `sd-navlink tone-${tone} flex items-center gap-2.5 px-2 py-1.5 rounded-xl text-sm transition-colors ${
+                        isNavItemActive(to, isActive) ? 'sd-navlink-active' : 'text-slate-600 font-medium hover:bg-slate-100/80 hover:text-slate-900'
                       }`
                     }
                   >
-                    <Icon className="w-[18px] h-[18px] shrink-0" />
+                    <StationLogo name={logo} size={28} />
                     <span className="truncate flex-1">{label}</span>
                     {module && subscription?.modulesSnapshot?.[module] === false && (
                       <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
@@ -112,7 +110,7 @@ function Sidebar({ open, onClose }) {
       </nav>
 
       {restaurant && (
-        <div className="px-4 py-3 border-t border-slate-200">
+        <div className="mx-3 mb-3 px-3.5 py-3 rounded-2xl sd-welcome">
           <p className="text-sm font-semibold text-slate-900 truncate">{restaurant.name}</p>
           <p className="text-xs text-slate-500 truncate">
             {restaurant.businessType}

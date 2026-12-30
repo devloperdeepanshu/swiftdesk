@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { formatDateTime } from '../../utils/format';
+import { ListSkeleton } from '../../components/common/Skeletons';
+import StationLogo from '../../components/common/StationLogo';
 
 function ActivityPage() {
   const toast = useToast();
@@ -23,7 +25,7 @@ function ActivityPage() {
   return (
     <div className="space-y-4 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Staff Activity</h1>
+        <h1 className="text-2xl font-semibold text-slate-900 flex items-center gap-2.5"><StationLogo name="activity" />Staff Activity</h1>
         <p className="text-sm text-slate-500">Last 200 actions: logins, orders, payments and changes.</p>
       </div>
       <select className="sd-input" value={who} onChange={(e) => setWho(e.target.value)}>
@@ -33,7 +35,7 @@ function ActivityPage() {
         ))}
       </select>
       <div className="sd-card divide-y divide-slate-100">
-        {loading && <p className="p-4 text-sm text-slate-500">Loading…</p>}
+        {loading && <ListSkeleton rows={6} />}
         {!loading && shown.length === 0 && <p className="p-4 text-sm text-slate-500">No activity yet.</p>}
         {shown.map((l) => (
           <div key={l._id} className="p-3 flex justify-between gap-3 text-sm">

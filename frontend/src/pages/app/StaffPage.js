@@ -6,6 +6,8 @@ import { useToast } from '../../context/ToastContext';
 import Modal from '../../components/common/Modal';
 import StatusBadge from '../../components/common/StatusBadge';
 import { formatDateTime, getRoleLabel } from '../../utils/format';
+import { CardsSkeleton } from '../../components/common/Skeletons';
+import StationLogo from '../../components/common/StationLogo';
 
 const DEFAULT_PERMS = {
   manager: { manageMenu: true, viewReports: true, manageTables: true, manageOrders: true },
@@ -143,7 +145,7 @@ function StaffPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Staff & Access Control</h1>
+          <h1 className="text-2xl font-semibold text-slate-900 flex items-center gap-2.5"><StationLogo name="staff" />Staff & Access Control</h1>
           <p className="text-sm text-slate-500">
             Active staff: <strong className="text-slate-900">{staff.filter((s) => s.isActive).length}</strong> / {limit} plan limit. Change passwords & control access anytime.
           </p>
@@ -172,11 +174,7 @@ function StaffPage() {
 
       {/* Staff Cards List */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="bg-white rounded-xl h-36 border border-slate-200" />
-          ))}
-        </div>
+        <CardsSkeleton variant="person" count={4} className="grid grid-cols-1 md:grid-cols-2 gap-4" />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {staff.map((m) => (

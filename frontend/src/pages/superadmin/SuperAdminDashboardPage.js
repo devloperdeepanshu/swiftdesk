@@ -4,6 +4,7 @@ import superAdminApi from '../../services/superAdminApi';
 import StatCard from '../../components/common/StatCard';
 import StatusBadge from '../../components/common/StatusBadge';
 import { formatDateTime } from '../../utils/format';
+import { CardsSkeleton } from '../../components/common/Skeletons';
 
 function SuperAdminDashboardPage() {
   const [data, setData] = useState(null);
@@ -16,7 +17,7 @@ function SuperAdminDashboardPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div className="sd-card h-64 animate-pulse" />;
+  if (loading) return <CardsSkeleton count={4} />;
   const m = data?.metrics || {};
 
   return (

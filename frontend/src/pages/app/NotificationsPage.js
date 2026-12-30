@@ -6,6 +6,8 @@ import { useSocket } from '../../context/SocketContext';
 import { useToast } from '../../context/ToastContext';
 import EmptyState from '../../components/common/EmptyState';
 import { formatTimeAgo } from '../../utils/format';
+import { ListSkeleton } from '../../components/common/Skeletons';
+import StationLogo from '../../components/common/StationLogo';
 
 function NotificationsPage() {
   const { socket } = useSocket();
@@ -71,7 +73,7 @@ function NotificationsPage() {
     <div className="space-y-5 max-w-3xl">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Notifications</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight flex items-center gap-2.5"><StationLogo name="alerts" />Notifications</h1>
           <p className="text-sm text-slate-400">Real-time order, payment, and account alerts.</p>
         </div>
         {items.length > 0 && (
@@ -87,7 +89,7 @@ function NotificationsPage() {
       </div>
 
       {loading ? (
-        <div className="sd-card h-48 animate-pulse" />
+        <ListSkeleton rows={4} />
       ) : items.length === 0 ? (
         <EmptyState icon={Bell} title="No notifications yet" description="New orders, ready alerts, and payments will show up here." />
       ) : (

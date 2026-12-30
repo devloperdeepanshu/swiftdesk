@@ -34,6 +34,8 @@ import EmptyState from '../../components/common/EmptyState';
 import Modal from '../../components/common/Modal';
 import ReceiptModal from '../../components/pos/ReceiptModal';
 import { formatDateTime, formatMoney, formatTimeAgo, getOrderTypeLabel } from '../../utils/format';
+import { CardsSkeleton } from '../../components/common/Skeletons';
+import StationLogo from '../../components/common/StationLogo';
 
 const NEXT_ACTION = {
   pending: {
@@ -403,7 +405,7 @@ function OrdersPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 flex items-center gap-2.5"><StationLogo name={view === 'cashier' ? 'cashier' : 'orders'} />
             {view === 'cashier' ? 'Cashier / To Pay' : view === 'live' ? 'Live Orders' : 'Paid Bills'}
           </h1>
           <p className="text-sm text-slate-500">
@@ -662,11 +664,7 @@ function OrdersPage() {
 
       {/* Body */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 animate-pulse">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="sd-panel h-52" />
-          ))}
-        </div>
+        <CardsSkeleton variant="order" count={3} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" />
       ) : orderedList.length === 0 ? (
         <EmptyState
           icon={view === 'cashier' ? CheckCircle2 : ShoppingBag}
@@ -705,7 +703,7 @@ function OrdersPage() {
             return (
               <article
                 key={order._id}
-                className={`sd-panel border-t-4 ${stage.bar} p-5 flex flex-col justify-between gap-4 transition hover:shadow-md`}
+                className={`sd-panel border-t-4 ${stage.bar} p-5 flex flex-col justify-between gap-4 sd-lift`}
               >
                 <div className="space-y-3">
                   {/* Giant Table + Giant Total */}

@@ -59,7 +59,7 @@ function Topbar({ onOpenMenu }) {
   ].filter((l) => l.roles.includes(user?.role));
 
   return (
-    <header className="sticky top-0 z-20 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-20 h-16 bg-white/85 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         <button type="button" onClick={onOpenMenu} className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Open menu">
           <Menu className="w-5 h-5" />
@@ -67,7 +67,7 @@ function Topbar({ onOpenMenu }) {
         <div className="min-w-0">
           <p className="text-sm font-semibold text-slate-900 truncate">{restaurant?.name}</p>
           <p className="flex items-center gap-1.5 text-xs text-slate-500">
-            <span className={`w-1.5 h-1.5 rounded-full ${connected ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+            <span className={`w-1.5 h-1.5 rounded-full ${connected ? 'sd-live-dot bg-emerald-500' : 'bg-slate-300'}`} />
             {connected ? 'Live updates on' : 'Connecting…'}
           </p>
         </div>
@@ -80,9 +80,9 @@ function Topbar({ onOpenMenu }) {
           </Link>
         )}
         <Link to="/app/notifications" className="relative p-2.5 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Notifications">
-          <Bell className="w-5 h-5" />
+          <Bell key={unreadCount} className={`w-5 h-5 ${unreadCount > 0 ? 'sd-ring' : ''}`} />
           {unreadCount > 0 && (
-            <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-semibold flex items-center justify-center">
+            <span key={unreadCount} className="sd-pop absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-semibold flex items-center justify-center">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
@@ -90,7 +90,7 @@ function Topbar({ onOpenMenu }) {
 
         <div className="relative" ref={menuRef}>
           <button type="button" onClick={() => setMenuOpen((v) => !v)} className="flex items-center gap-2 p-1 rounded-lg hover:bg-slate-100" aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Account menu">
-            <span className="w-8 h-8 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-sm font-semibold flex items-center justify-center uppercase">
+            <span className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-100 to-violet-100 text-blue-800 border border-violet-200 text-sm font-semibold flex items-center justify-center uppercase">
               {(user?.name || 'U').slice(0, 1)}
             </span>
             <span className="hidden md:block text-sm font-medium text-slate-800 max-w-[140px] truncate">{user?.name}</span>

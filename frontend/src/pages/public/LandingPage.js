@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import ChaosToOrder from '../../components/marketing/ChaosToOrder';
-import Hero3DStage from '../../components/marketing/Hero3DStage';
+import Hero3DRestaurant from '../../components/marketing/Hero3DRestaurant';
 import Tilt3DCard from '../../components/marketing/Tilt3DCard';
 import { usePageMeta } from '../../utils/seo';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
@@ -186,16 +186,18 @@ const SEO = {
   },
 };
 
+const TONE_ORDER = ['tone-blue', 'tone-lavender', 'tone-green', 'tone-peach'];
+
 function PlanSkeleton() {
-  const bar = 'rounded bg-slate-200';
+  const bar = 'sd-shimmer';
   return (
-    <div className="sd-panel p-6 flex flex-col animate-pulse" aria-hidden="true">
+    <div className="sd-panel p-6 flex flex-col" aria-hidden="true">
       <div className={`${bar} h-6 w-24`} />
       <div className={`${bar} h-3.5 w-4/5 mt-3`} />
       <div className={`${bar} h-9 w-36 mt-6`} />
       <div className={`${bar} h-3 w-36 mt-2 mb-4`} />
       <div className="grid grid-cols-3 gap-2 mb-4">
-        {[0, 1, 2].map((i) => <div key={i} className="h-14 rounded-lg bg-slate-100" />)}
+        {[0, 1, 2].map((i) => <div key={i} className="sd-shimmer h-14" />)}
       </div>
       <div className={`${bar} h-5 w-4/5 mb-5`} />
       <div className="space-y-3 flex-1 mb-6">
@@ -268,9 +270,9 @@ function LandingPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div id="top" className="sd-light min-h-screen bg-white overflow-x-clip">
+      <div id="top" className="sd-light sd-site min-h-screen bg-white overflow-x-clip">
         {/* Calm Sticky White Header */}
-        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/90">
+        <header className="sticky top-0 z-40 bg-white border-b border-slate-200/90">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <a href="#top" aria-label="SwiftDesk™ Home">
               <SwiftDeskLogo size="sm" theme="light" />
@@ -333,53 +335,16 @@ function LandingPage() {
           </AnimatePresence>
         </header>
 
-        {/* Calm White Hero with QR Menu Centerpiece */}
-        <section className="px-4 sm:px-6 pt-12 sm:pt-16 pb-16 bg-gradient-to-b from-white to-[#f8fafc] text-center">
+        {/* Full-bleed 3D restaurant with a playable order */}
+        <Hero3DRestaurant />
+
+        <section className="px-4 sm:px-6 py-10 bg-[#f8fafc]">
           <div className="max-w-6xl mx-auto">
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: EASE_OUT }}
-            >
-              <span className="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 mb-5">
-                For Restaurants, Cafés &amp; Bakeries
-              </span>
-              <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-tight text-slate-900 max-w-3xl mx-auto leading-[1.12]">
-                One Platform. <span className="text-blue-600">Every Order.</span>
-              </h1>
-              <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-[56ch] mx-auto leading-relaxed">
-                A calm, appetizing QR menu your guests love to order from — connected live to your kitchen screen, POS billing, and cashier desk.
-              </p>
-              <div className="mt-7 flex flex-col sm:flex-row justify-center gap-3">
-                <Link to="/register" className="sd-btn-primary !px-6 !py-3 !text-base">
-                  Start 14-Day Free Trial <ArrowRight className="w-4 h-4" />
-                </Link>
-                <a href="#product" className="sd-btn-secondary !px-6 !py-3 !text-base">
-                  Explore QR Menu &amp; POS
-                </a>
-              </div>
-              <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs sm:text-sm font-medium text-slate-600">
-                <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4 text-blue-600" /> 14-day free trial</span>
-                <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4 text-blue-600" /> No card required</span>
-                <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4 text-blue-600" /> Setup in 5 minutes</span>
-              </div>
-            </motion.div>
-
-            {/* Subtle 3D QR Menu Hero Stage */}
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.12, ease: EASE_OUT }}
-              className="mt-10"
-            >
-              <Hero3DStage />
-            </motion.div>
-
             {/* 4 Clean Calm Role Cards */}
-            <div className="mt-10 grid grid-cols-2 lg:grid-cols-4 gap-3 text-left">
-              {ROLE_HIGHLIGHTS.map(({ icon: Icon, label, text }) => (
-                <Tilt3DCard key={label} maxTilt={3} className="sd-panel p-4 h-full">
-                  <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center mb-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-left">
+              {ROLE_HIGHLIGHTS.map(({ icon: Icon, label, text }, i) => (
+                <Tilt3DCard key={label} maxTilt={3} className={`sd-panel sd-lift p-4 h-full ${TONE_ORDER[i % 4]}`}>
+                  <div className="sd-chip mb-3">
                     <Icon className="w-4 h-4" />
                   </div>
                   <p className="text-sm font-bold text-slate-900">{label}</p>
@@ -490,7 +455,7 @@ function LandingPage() {
             </h2>
             <ol className="mt-9 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {FLOW.map(([num, title, text], i) => (
-                <li key={num} className="sd-panel p-5 relative">
+                <li key={num} className={`sd-panel sd-lift p-5 relative ${TONE_ORDER[i % 4]}`}>
                   {i < FLOW.length - 1 && (
                     <>
                       <span
@@ -505,7 +470,7 @@ function LandingPage() {
                       <span aria-hidden="true" className="absolute top-full left-9 h-4 w-px bg-slate-300 sm:hidden" />
                     </>
                   )}
-                  <span className="inline-flex w-8 h-8 rounded-full bg-blue-50 border border-blue-200 text-blue-900 font-bold text-sm items-center justify-center">
+                  <span className="sd-chip !w-8 !h-8 !rounded-full font-bold text-sm">
                     {num}
                   </span>
                   <p className="mt-3 text-base font-bold text-slate-900">{title}</p>
@@ -781,7 +746,7 @@ function LandingPage() {
           </div>
         </section>
 
-        <footer className="border-t border-slate-200 px-4 sm:px-6 py-8 bg-[#f8fafc]">
+        <footer className="sd-footer border-t border-slate-200 px-4 sm:px-6 py-10">
           <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-slate-600">
             <SwiftDeskLogo size="sm" theme="light" />
             <nav className="flex flex-wrap justify-center gap-5" aria-label="Footer navigation">

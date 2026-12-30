@@ -25,7 +25,8 @@ function AppLayout({ children }) {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="sd-light min-h-screen flex text-slate-800">
+    <div className="sd-light sd-app min-h-screen flex text-slate-800">
+      <div key={`bar-${pathname}`} className="sd-routebar" aria-hidden="true" />
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="flex-1 flex flex-col lg:pl-64 min-w-0">
         <Topbar onOpenMenu={() => setSidebarOpen(true)} />
@@ -51,7 +52,7 @@ function AppLayout({ children }) {
           </div>
         )}
         <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
-          <motion.div key={pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
+          <motion.div key={pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: 'easeOut' }}>
             {children}
           </motion.div>
         </main>

@@ -54,10 +54,11 @@ function StatusBadge({ status, label }) {
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide border ${
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide border ${
         map[key] || (isLight ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-slate-500/15 text-slate-300 border-slate-500/30')
       }`}
     >
+      <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
       {display}
     </span>
   );

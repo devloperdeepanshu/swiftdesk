@@ -5,6 +5,7 @@ import api, { resolveAssetUrl } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import OffersEditor from '../../components/setup/OffersEditor';
+import StationLogo from '../../components/common/StationLogo';
 
 function SettingsPage() {
   const { restaurant, setRestaurant } = useAuth();
@@ -80,7 +81,7 @@ function SettingsPage() {
   return (
     <div className="space-y-5 max-w-3xl">
       <div>
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Restaurant Settings</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight flex items-center gap-2.5"><StationLogo name="settings" />Restaurant Settings</h1>
         <p className="text-sm text-slate-400">Update business info, tax configuration, opening hours, and receipt layout.</p>
       </div>
 

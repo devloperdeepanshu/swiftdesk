@@ -11,6 +11,8 @@ import Modal from '../../components/common/Modal';
 import StatusBadge from '../../components/common/StatusBadge';
 import EmptyState from '../../components/common/EmptyState';
 import { formatMoney, formatTimeAgo } from '../../utils/format';
+import { CardsSkeleton } from '../../components/common/Skeletons';
+import StationLogo from '../../components/common/StationLogo';
 
 const REQUEST_META = {
   bill: {
@@ -181,7 +183,7 @@ function TablesPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Tables & QR Ordering</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight flex items-center gap-2.5"><StationLogo name="tables" />Tables & QR Ordering</h1>
           <p className="text-sm text-slate-500">Monitor occupied tables and share table-specific QR menu codes.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -265,11 +267,7 @@ function TablesPage() {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="sd-card h-44" />
-          ))}
-        </div>
+        <CardsSkeleton variant="table" count={8} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" />
       ) : tables.length === 0 ? (
         <EmptyState
           icon={Grid3X3}
@@ -289,7 +287,7 @@ function TablesPage() {
               ? '!border-purple-300 !bg-purple-50/40'
               : '';
             return (
-              <div key={tbl._id} className={`sd-card p-4 flex flex-col justify-between gap-3 ${borderCls}`}>
+              <div key={tbl._id} className={`sd-card sd-lift p-4 flex flex-col justify-between gap-3 ${borderCls}`}>
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>

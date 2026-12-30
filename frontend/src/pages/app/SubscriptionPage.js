@@ -16,6 +16,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import StatusBadge from '../../components/common/StatusBadge';
 import { formatDateTime } from '../../utils/format';
+import { ListSkeleton } from '../../components/common/Skeletons';
+import StationLogo from '../../components/common/StationLogo';
 
 function loadRazorpayScript() {
   return new Promise((resolve) => {
@@ -157,7 +159,7 @@ function SubscriptionPage() {
     }
   }
 
-  if (loading) return <div className="bg-white rounded-xl h-64 animate-pulse border border-slate-200" />;
+  if (loading) return <ListSkeleton rows={4} />;
 
   const sub = data?.subscription;
   const plans = data?.plans || [];
@@ -196,7 +198,7 @@ function SubscriptionPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Subscription & Billing</h1>
+          <h1 className="text-2xl font-semibold text-slate-900 flex items-center gap-2.5"><StationLogo name="plan" />Subscription & Billing</h1>
           <p className="text-sm text-slate-500">Manage your SwiftDesk plan, expiry date, upgrades and payment history.</p>
         </div>
         {data?.gatewayConfigured && (

@@ -14,6 +14,7 @@ import {
 import api, { resolveAssetUrl } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { ListSkeleton } from '../../components/common/Skeletons';
 
 function MobileAppPage() {
   const { restaurant, subscription, user } = useAuth();
@@ -94,7 +95,7 @@ function MobileAppPage() {
     }
   }
 
-  if (loading) return <div className="bg-white rounded-xl h-64 animate-pulse border border-slate-200" />;
+  if (loading) return <ListSkeleton rows={4} />;
 
   const unlocked = Boolean(status?.unlocked || subscription?.modulesSnapshot?.mobileApp);
   const logoUrl = status?.logo ? resolveAssetUrl(status.logo) : '';

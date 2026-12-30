@@ -13,14 +13,14 @@ function EmptyState({ icon: Icon, title, description, action }) {
           : 'border-navy-600/80 bg-navy-900/40'
       }`}
     >
-      {Icon && (
-        <div
-          className={`w-14 h-14 rounded-2xl border flex items-center justify-center mb-3.5 ${
-            isLight
-              ? 'bg-blue-50 border-blue-100 text-blue-600'
-              : 'bg-brand-blue/10 border-brand-blue/25 text-brand-cyan'
-          }`}
-        >
+      {Icon && isLight && (
+        <div className="sd-empty-art" aria-hidden="true">
+          <i /><i /><i />
+          <span className="sd-empty-icon"><Icon className="w-7 h-7" /></span>
+        </div>
+      )}
+      {Icon && !isLight && (
+        <div className="w-14 h-14 rounded-2xl border flex items-center justify-center mb-3.5 bg-brand-blue/10 border-brand-blue/25 text-brand-cyan">
           <Icon className="w-7 h-7" />
         </div>
       )}

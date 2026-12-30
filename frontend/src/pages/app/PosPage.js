@@ -26,6 +26,7 @@ import EmptyState from '../../components/common/EmptyState';
 import ReceiptModal from '../../components/pos/ReceiptModal';
 import { formatMoney } from '../../utils/format';
 import { sizeOptions } from '../../utils/sizes';
+import { CardsSkeleton } from '../../components/common/Skeletons';
 
 function PosPage() {
   const { restaurant } = useAuth();
@@ -820,11 +821,7 @@ function PosPage() {
 
         <div className="flex-1 overflow-y-auto pr-1 pb-24 lg:pb-2">
           {loading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 animate-pulse">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="bg-white rounded-xl h-36 border border-slate-200" />
-              ))}
-            </div>
+            <CardsSkeleton variant="food" count={8} className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3" />
           ) : items.length === 0 ? (
             <EmptyState
               icon={UtensilsCrossed}

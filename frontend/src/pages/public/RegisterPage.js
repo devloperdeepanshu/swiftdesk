@@ -161,7 +161,7 @@ function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sd-light relative overflow-hidden">
+    <div className="min-h-screen flex items-center justify-center p-4 sd-light sd-auth relative overflow-hidden">
       <div className="w-full max-w-lg relative z-10">
         <div className="flex justify-center mb-6">
           <Link to="/">

@@ -20,6 +20,8 @@ import StatCard from '../../components/common/StatCard';
 import StatusBadge from '../../components/common/StatusBadge';
 import EmptyState from '../../components/common/EmptyState';
 import { formatDateTime, formatMoney, getOrderTypeLabel } from '../../utils/format';
+import { CardsSkeleton } from '../../components/common/Skeletons';
+import StationLogo from '../../components/common/StationLogo';
 
 function ReportsPage() {
   const { restaurant, subscription } = useAuth();
@@ -109,7 +111,7 @@ function ReportsPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Sales Reports</h1>
+          <h1 className="text-2xl font-semibold text-slate-900 flex items-center gap-2.5"><StationLogo name="reports" />Sales Reports</h1>
           <p className="text-sm text-slate-500">Pick any day, any range, or any staff member to view clear live reports.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -221,11 +223,7 @@ function ReportsPage() {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="bg-white rounded-xl h-28 border border-slate-200" />
-          ))}
-        </div>
+        <CardsSkeleton variant="stat" count={4} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" />
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

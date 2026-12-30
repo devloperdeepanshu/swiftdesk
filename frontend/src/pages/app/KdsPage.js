@@ -8,6 +8,8 @@ import { useSocket } from '../../context/SocketContext';
 import { useToast } from '../../context/ToastContext';
 import EmptyState from '../../components/common/EmptyState';
 import { formatTimeAgo, getOrderTypeLabel } from '../../utils/format';
+import { CardsSkeleton } from '../../components/common/Skeletons';
+import StationLogo from '../../components/common/StationLogo';
 
 function KdsPage() {
   const { socket } = useSocket();
@@ -98,9 +100,9 @@ function KdsPage() {
   }
 
   const lanes = [
-    { title: 'New Orders', statuses: ['pending', 'accepted'], bar: 'border-t-amber-500', empty: 'No new orders' },
-    { title: 'Preparing', statuses: ['preparing'], bar: 'border-t-blue-600', empty: 'Nothing on the stove' },
-    { title: 'Ready', statuses: ['ready'], bar: 'border-t-emerald-600', empty: 'Nothing waiting' },
+    { title: 'New Orders', emoji: '🔔', statuses: ['pending', 'accepted'], bar: 'border-t-amber-500', empty: 'No new orders' },
+    { title: 'Preparing', emoji: '🍳', statuses: ['preparing'], bar: 'border-t-blue-600', empty: 'Nothing on the stove' },
+    { title: 'Ready', emoji: '✅', statuses: ['ready'], bar: 'border-t-emerald-600', empty: 'Nothing waiting' },
   ];
 
   const renderTicket = (order) => {
@@ -173,14 +175,12 @@ function KdsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Kitchen Display</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight flex items-center gap-2.5"><StationLogo name="kitchen" />Kitchen Display</h1>
         <p className="text-sm text-slate-500">New orders appear here automatically, oldest first.</p>
       </div>
 
       {loading ? (
-        <div className="grid md:grid-cols-3 gap-4 animate-pulse">
-          {[1, 2, 3].map((i) => <div key={i} className="sd-panel h-64" />)}
-        </div>
+        <CardsSkeleton variant="order" count={3} className="grid md:grid-cols-3 gap-4" />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
           {lanes.map((lane) => {
@@ -188,9 +188,9 @@ function KdsPage() {
               .filter((o) => lane.statuses.includes(o.status))
               .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
             return (
-              <section key={lane.title} className={`rounded-xl bg-slate-100 border border-slate-200 border-t-4 ${lane.bar} p-2.5 space-y-2.5`}>
+              <section key={lane.title} className={`rounded-2xl bg-white/60 border border-slate-200 border-t-4 ${lane.bar} p-2.5 space-y-2.5`}>
                 <h2 className="flex items-center justify-between px-1.5 py-1 text-base font-semibold">
-                  {lane.title}
+                  <span><span aria-hidden="true">{lane.emoji}</span> {lane.title}</span>
                   <span className="min-w-[2rem] text-center rounded-md bg-white border border-slate-200 px-2 py-0.5 tabular-nums">{list.length}</span>
                 </h2>
                 <AnimatePresence initial={false}>{list.map(renderTicket)}</AnimatePresence>

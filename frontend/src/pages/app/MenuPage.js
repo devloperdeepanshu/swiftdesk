@@ -18,6 +18,8 @@ import { useToast } from '../../context/ToastContext';
 import Modal from '../../components/common/Modal';
 import EmptyState from '../../components/common/EmptyState';
 import { formatMoney } from '../../utils/format';
+import { CardsSkeleton } from '../../components/common/Skeletons';
+import StationLogo from '../../components/common/StationLogo';
 
 const EMPTY_ITEM = {
   name: '',
@@ -207,7 +209,7 @@ function MenuPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Menu & Categories</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight flex items-center gap-2.5"><StationLogo name="menu" />Menu & Categories</h1>
           <p className="text-sm text-slate-400">Changes reflect immediately in POS and your customer QR menu.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -286,11 +288,7 @@ function MenuPage() {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="sd-card h-36" />
-          ))}
-        </div>
+        <CardsSkeleton variant="food" count={6} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" />
       ) : filteredItems.length === 0 ? (
         <EmptyState
           icon={UtensilsCrossed}
@@ -317,7 +315,7 @@ function MenuPage() {
           {filteredItems.map((item) => (
             <div
               key={item._id}
-              className={`sd-card p-4 flex flex-col justify-between gap-3 ${!item.isAvailable ? 'opacity-65' : ''}`}
+              className={`sd-card sd-lift p-4 flex flex-col justify-between gap-3 ${!item.isAvailable ? 'opacity-65' : ''}`}
             >
               <div className="flex gap-3">
                 {item.image ? (
