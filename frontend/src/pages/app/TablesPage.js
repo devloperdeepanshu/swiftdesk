@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Plus, QrCode, Edit3, Trash2, CheckCircle2, ExternalLink, Download, Users, Grid3X3, BellRing, GlassWater, Receipt, X, Check } from 'lucide-react';
 import api from '../../services/api';
+import { getCached, setCached } from '../../utils/pageCache';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { useToast } from '../../context/ToastContext';
@@ -50,9 +51,9 @@ function TablesPage() {
   const toast = useToast();
   const sym = restaurant?.currencySymbol || '₹';
 
-  const [tables, setTables] = useState([]);
-  const [restaurantQrToken, setRestaurantQrToken] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [tables, setTables] = useState(() => getCached('tables:list')?.tables || []);
+  const [restaurantQrToken, setRestaurantQrToken] = useState(() => getCached('tables:list')?.restaurantQrToken || '');
+  const [loading, setLoading] = useState(() => !getCached('tables:list'));
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -62,8 +63,11 @@ function TablesPage() {
   const loadTables = useCallback(async () => {
     try {
       const res = await api.get('/tables');
-      setTables(res.data.data || []);
-      setRestaurantQrToken(res.data.restaurantQrToken || restaurant?.qrCodeToken || '');
+      const list = res.data.data || [];
+      const token = res.data.restaurantQrToken || restaurant?.qrCodeToken || '';
+      setTables(list);
+      setRestaurantQrToken(token);
+      setCached('tables:list', { tables: list, restaurantQrToken: token });
     } catch (err) {
       toast.error('Failed to load tables.');
     } finally {

@@ -11,6 +11,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import api from '../../services/api';
+import { getCached, setCached } from '../../utils/pageCache';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import StatusBadge from '../../components/common/StatusBadge';
@@ -46,8 +47,8 @@ function getDaysRemaining(dateValue) {
 function SubscriptionPage() {
   const { user, restaurant, setSubscription } = useAuth();
   const toast = useToast();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => getCached('subscription:me') || null);
+  const [loading, setLoading] = useState(() => !getCached('subscription:me'));
   const [cycle, setCycle] = useState('monthly');
   const [busyPlan, setBusyPlan] = useState('');
   const [cancelling, setCancelling] = useState(false);
@@ -56,6 +57,7 @@ function SubscriptionPage() {
     try {
       const res = await api.get('/subscriptions/me');
       setData(res.data.data);
+      setCached('subscription:me', res.data.data);
       if (res.data.data.subscription) setSubscription(res.data.data.subscription);
     } catch (err) {
       toast.error('Could not load subscription details.');

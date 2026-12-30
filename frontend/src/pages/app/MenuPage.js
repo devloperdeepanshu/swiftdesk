@@ -12,6 +12,7 @@ import {
   ToggleRight,
 } from 'lucide-react';
 import api, { resolveAssetUrl } from '../../services/api';
+import { getCached, setCached, invalidateCache } from '../../utils/pageCache';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import Modal from '../../components/common/Modal';
@@ -37,9 +38,9 @@ function MenuPage() {
   const toast = useToast();
   const sym = restaurant?.currencySymbol || '₹';
 
-  const [categories, setCategories] = useState([]);
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState(() => getCached('menu:all')?.categories || []);
+  const [items, setItems] = useState(() => getCached('menu:all')?.items || []);
+  const [loading, setLoading] = useState(() => !getCached('menu:all'));
   const [activeCat, setActiveCat] = useState('all');
   const [search, setSearch] = useState('');
 
@@ -56,8 +57,12 @@ function MenuPage() {
   const loadData = useCallback(async () => {
     try {
       const [cRes, iRes] = await Promise.all([api.get('/categories'), api.get('/menu-items')]);
-      setCategories(cRes.data.data || []);
-      setItems(iRes.data.data || []);
+      const cats = cRes.data.data || [];
+      const list = iRes.data.data || [];
+      setCategories(cats);
+      setItems(list);
+      setCached('menu:all', { categories: cats, items: list });
+      invalidateCache('pos:bootstrap');
     } catch (err) {
       toast.error('Failed to load menu.');
     } finally {

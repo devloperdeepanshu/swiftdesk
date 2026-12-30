@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, CheckCheck, Trash2 } from 'lucide-react';
 import api from '../../services/api';
+import { getCached, setCached } from '../../utils/pageCache';
 import { useSocket } from '../../context/SocketContext';
 import { useToast } from '../../context/ToastContext';
 import EmptyState from '../../components/common/EmptyState';
@@ -9,13 +10,15 @@ import { formatTimeAgo } from '../../utils/format';
 function NotificationsPage() {
   const { socket } = useSocket();
   const toast = useToast();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState(() => getCached('notifications:list') || []);
+  const [loading, setLoading] = useState(() => !getCached('notifications:list'));
 
   const load = useCallback(async () => {
     try {
       const res = await api.get('/notifications');
-      setItems(res.data.data || []);
+      const rows = res.data.data || [];
+      setItems(rows);
+      setCached('notifications:list', rows);
     } catch (err) {
       toast.error('Failed to load notifications.');
     } finally {

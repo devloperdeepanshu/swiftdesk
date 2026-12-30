@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
+import { getCached, setCached } from '../../utils/pageCache';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import StatCard from '../../components/common/StatCard';
@@ -33,8 +34,8 @@ function ReportsPage() {
   const [staffId, setStaffId] = useState('all');
   const [paymentMethod, setPaymentMethod] = useState('all');
 
-  const [report, setReport] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [report, setReport] = useState(() => getCached('reports:period=weekly') || null);
+  const [loading, setLoading] = useState(() => !getCached('reports:period=weekly'));
   const [exporting, setExporting] = useState('');
 
   const buildParams = useCallback(
@@ -53,10 +54,18 @@ function ReportsPage() {
   );
 
   const loadReport = useCallback(async () => {
-    setLoading(true);
+    const queryStr = buildParams().toString();
+    const cached = getCached(`reports:${queryStr}`);
+    if (cached) {
+      setReport(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
-      const res = await api.get(`/reports?${buildParams().toString()}`);
+      const res = await api.get(`/reports?${queryStr}`);
       setReport(res.data.data);
+      setCached(`reports:${queryStr}`, res.data.data);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not load report.');
     } finally {

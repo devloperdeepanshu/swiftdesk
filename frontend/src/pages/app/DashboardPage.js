@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CheckCircle2, Clock, IndianRupee, RefreshCw, ShoppingBag, Smartphone } from 'lucide-react';
 import api from '../../services/api';
+import { getCached, setCached } from '../../utils/pageCache';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import OrderAreaCard from '../../components/dashboard/OrderAreaCard';
@@ -37,8 +38,8 @@ const PanelLink = ({ to, children }) => (
 function DashboardPage() {
   const { restaurant, user, subscription } = useAuth();
   const { socket } = useSocket();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => getCached('dashboard:overview') || null);
+  const [loading, setLoading] = useState(() => !getCached('dashboard:overview'));
   const [failed, setFailed] = useState(false);
   const sym = restaurant?.currencySymbol || '₹';
 
@@ -47,6 +48,7 @@ function DashboardPage() {
       const res = await api.get('/dashboard/overview');
       if (res.data?.success) {
         setData(res.data.data);
+        setCached('dashboard:overview', res.data.data);
         setFailed(false);
       }
     } catch (err) {

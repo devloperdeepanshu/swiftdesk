@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import api from '../services/api';
+import { clearPageCache } from '../utils/pageCache';
 
 const AuthContext = createContext(null);
 const TOKEN_KEY = 'swiftdesk_token';
@@ -45,6 +46,7 @@ export function AuthProvider({ children }) {
   });
 
   const applySession = useCallback((data) => {
+    clearPageCache();
     if (data.token) {
       localStorage.setItem(TOKEN_KEY, data.token);
       setToken(data.token);
@@ -60,6 +62,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const clearSession = useCallback(() => {
+    clearPageCache();
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(CACHE_KEY);
     setToken('');

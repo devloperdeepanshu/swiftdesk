@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Edit3, Trash2, Users, Shield, KeyRound, Eye, EyeOff } from 'lucide-react';
 import api from '../../services/api';
+import { getCached, setCached } from '../../utils/pageCache';
 import { useToast } from '../../context/ToastContext';
 import Modal from '../../components/common/Modal';
 import StatusBadge from '../../components/common/StatusBadge';
@@ -14,9 +15,9 @@ const DEFAULT_PERMS = {
 
 function StaffPage() {
   const toast = useToast();
-  const [staff, setStaff] = useState([]);
-  const [limit, setLimit] = useState(15);
-  const [loading, setLoading] = useState(true);
+  const [staff, setStaff] = useState(() => getCached('staff:list')?.staff || []);
+  const [limit, setLimit] = useState(() => getCached('staff:list')?.limit || 15);
+  const [loading, setLoading] = useState(() => !getCached('staff:list'));
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -39,8 +40,11 @@ function StaffPage() {
   const loadStaff = useCallback(async () => {
     try {
       const res = await api.get('/staff');
-      setStaff(res.data.data || []);
-      setLimit(res.data.limit || 15);
+      const list = res.data.data || [];
+      const lim = res.data.limit || 15;
+      setStaff(list);
+      setLimit(lim);
+      setCached('staff:list', { staff: list, limit: lim });
     } catch (err) {
       toast.error('Failed to load staff accounts.');
     } finally {

@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import api, { resolveAssetUrl } from '../../services/api';
+import { getCached, setCached } from '../../utils/pageCache';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { useToast } from '../../context/ToastContext';
@@ -33,12 +34,16 @@ function PosPage() {
   const [searchParams] = useSearchParams();
   const sym = restaurant?.currencySymbol || '₹';
 
-  const [categories, setCategories] = useState([]);
-  const [items, setItems] = useState([]);
-  const [tables, setTables] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cachedPos = getCached('pos:bootstrap');
+  const [categories, setCategories] = useState(() => cachedPos?.categories || []);
+  const [items, setItems] = useState(() => cachedPos?.items || []);
+  const [tables, setTables] = useState(() => cachedPos?.tables || []);
+  const [loading, setLoading] = useState(() => !cachedPos);
 
-  const [activeCategory, setActiveCategory] = useState('popular');
+  const [activeCategory, setActiveCategory] = useState(() => {
+    if (cachedPos?.items && !cachedPos.items.some((m) => m.isPopular)) return 'all';
+    return 'popular';
+  });
   const [search, setSearch] = useState('');
 
   const [cart, setCart] = useState([]);
@@ -69,13 +74,16 @@ function PosPage() {
   useEffect(() => {
     Promise.all([api.get('/categories'), api.get('/menu-items?available=true'), api.get('/tables')])
       .then(([catRes, itemRes, tblRes]) => {
-        setCategories(catRes.data.data || []);
+        const cats = catRes.data.data || [];
         const menuList = itemRes.data.data || [];
+        const tblList = tblRes.data.data || [];
+        setCategories(cats);
         setItems(menuList);
         if (!menuList.some((m) => m.isPopular)) {
           setActiveCategory('all');
         }
-        setTables(tblRes.data.data || []);
+        setTables(tblList);
+        setCached('pos:bootstrap', { categories: cats, items: menuList, tables: tblList });
         if (searchParams.get('tableId')) {
           setOrderType('dine_in');
           setTableId(searchParams.get('tableId'));

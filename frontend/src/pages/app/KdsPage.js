@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { Clock, CheckCircle2, Flame, BellRing, Lock } from 'lucide-react';
 import api from '../../services/api';
+import { getCached, setCached } from '../../utils/pageCache';
 import { useSocket } from '../../context/SocketContext';
 import { useToast } from '../../context/ToastContext';
 import EmptyState from '../../components/common/EmptyState';
@@ -11,15 +12,17 @@ import { formatTimeAgo, getOrderTypeLabel } from '../../utils/format';
 function KdsPage() {
   const { socket } = useSocket();
   const toast = useToast();
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [orders, setOrders] = useState(() => getCached('kds:orders') || []);
+  const [loading, setLoading] = useState(() => !getCached('kds:orders'));
   const [lockedMessage, setLockedMessage] = useState('');
   const [busyId, setBusyId] = useState('');
 
   const loadOrders = useCallback(async () => {
     try {
       const res = await api.get('/orders/kds');
-      setOrders(res.data.data || []);
+      const rows = res.data.data || [];
+      setOrders(rows);
+      setCached('kds:orders', rows);
       setLockedMessage('');
     } catch (err) {
       if (err.response?.data?.code === 'MODULE_LOCKED') {

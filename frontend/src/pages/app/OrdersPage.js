@@ -25,6 +25,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import api from '../../services/api';
+import { getCached, setCached } from '../../utils/pageCache';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { useToast } from '../../context/ToastContext';
@@ -152,15 +153,26 @@ function OrdersPage() {
   const [typeFilter, setTypeFilter] = useState('all');
   const [search, setSearch] = useState('');
 
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [counts, setCounts] = useState({
-    liveCount: 0,
-    readyToPayCount: 0,
-    readyToPayTotal: 0,
-    inKitchenUnpaidCount: 0,
-    unpaidCount: 0,
-    unpaidTotal: 0,
+  const [orders, setOrders] = useState(() => {
+    const k = `orders:${statusParamForView(resolveInitialView())}:today:all:`;
+    return getCached(k)?.orders || [];
+  });
+  const [loading, setLoading] = useState(() => {
+    const k = `orders:${statusParamForView(resolveInitialView())}:today:all:`;
+    return !getCached(k);
+  });
+  const [counts, setCounts] = useState(() => {
+    const cachedCounts = getCached('orders:counts');
+    return (
+      cachedCounts || {
+        liveCount: 0,
+        readyToPayCount: 0,
+        readyToPayTotal: 0,
+        inKitchenUnpaidCount: 0,
+        unpaidCount: 0,
+        unpaidTotal: 0,
+      }
+    );
   });
   const [, setTick] = useState(0);
 
@@ -223,7 +235,10 @@ function OrdersPage() {
       setOrders(rows);
       if (res.data.counts) {
         setCounts(res.data.counts);
+        setCached('orders:counts', res.data.counts);
       }
+      const cacheKey = `orders:${statusFilter}:${view === 'history' ? historyDay : 'today'}:${typeFilter}:${search.trim()}`;
+      setCached(cacheKey, { orders: rows });
     } catch (err) {
       toast.error('Failed to load orders.');
     } finally {
@@ -268,12 +283,21 @@ function OrdersPage() {
   }
 
   function switchView(nextView) {
+    const nextStatus = statusParamForView(nextView);
+    const nextDay = nextView === 'history' ? 'today' : historyDay;
+    const cacheKey = `orders:${nextStatus}:${nextView === 'history' ? nextDay : 'today'}:all:`;
+    const cached = getCached(cacheKey);
     setView(nextView);
-    setStatusFilter(statusParamForView(nextView));
+    setStatusFilter(nextStatus);
     if (nextView === 'history') setHistoryDay('today');
     setSearch('');
     setTypeFilter('all');
-    setLoading(true);
+    if (cached) {
+      setOrders(cached.orders || []);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setSearchParams(nextView === 'live' ? {} : { tab: nextView }, { replace: true });
   }
 
