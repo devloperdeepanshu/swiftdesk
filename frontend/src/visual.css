@@ -195,30 +195,34 @@
   .sd-lift:hover, .sd-light .sd-btn-primary:hover { transform: none; }
 }
 
-/* ---------- Full-bleed 3D hero ---------- */
-.sd-stage { position: relative; overflow: hidden; background: #18100d; min-height: max(42rem, calc(100vh - 4rem)); display: flex; }
+/* ---------- Full-bleed 3D hero (SwiftDesk calm white + brand blue studio) ---------- */
+.sd-stage { position: relative; overflow: hidden; background: #eef3fa; min-height: max(42rem, calc(100vh - 4rem)); display: flex; border-bottom: 1px solid #e2e8f0; }
 .sd-stage-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sd-stage-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(18, 11, 8, 0.93) 0%, rgba(18, 11, 8, 0.8) 30%, rgba(18, 11, 8, 0) 56%); }
-.sd-stage-content { position: relative; z-index: 2; width: 100%; max-width: 76rem; margin: 0 auto; padding: 1.25rem 1.5rem; display: flex; align-items: center; pointer-events: none; }
-.sd-stage-copy { max-width: 33rem; pointer-events: auto; text-align: left; }
-.sd-light .sd-stage h1.sd-stage-title { color: #fff8ef; font-size: clamp(2.4rem, min(5.4vw, 8.6vh), 4.6rem); line-height: 1.02; font-weight: 800; letter-spacing: -0.035em; margin-top: 0.75rem; }
-.sd-stage-demo { margin-top: 1.1rem; padding: 0.9rem; border-radius: 1.1rem; background: rgba(40, 25, 18, 0.88); border: 1px solid rgba(246, 193, 119, 0.3); }
-.sd-light button.sd-dish { padding: 0.55rem 0.75rem; border-radius: 0.75rem; font-size: 0.875rem; font-weight: 700; color: #2b1a12; background: #fdf6ee; border: 2px solid transparent; transition: transform 140ms ease; }
-.sd-light button.sd-dish em { font-style: normal; font-weight: 600; color: #9a5a2a; }
-.sd-light button.sd-dish:hover { transform: translateY(-2px); }
+.sd-stage-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.88) 32%, rgba(238, 243, 250, 0) 58%); }
+.sd-stage-content { position: relative; z-index: 2; width: 100%; max-width: 76rem; margin: 0 auto; padding: 1.5rem; display: flex; align-items: center; pointer-events: none; }
+.sd-stage-copy { max-width: 34rem; pointer-events: auto; text-align: left; }
+.sd-light .sd-stage h1.sd-stage-title { color: #0b1426; font-size: clamp(2.4rem, min(5.4vw, 8.4vh), 4.5rem); line-height: 1.03; font-weight: 800; letter-spacing: -0.035em; margin-top: 0.85rem; }
+.sd-light .sd-stage h1.sd-stage-title span { color: #1a44c2; }
+.sd-stage-demo { margin-top: 1.25rem; padding: 1rem; border-radius: 1.15rem; background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid #dbe4f0; box-shadow: 0 20px 44px -26px rgba(11, 20, 38, 0.24); }
+.sd-light button.sd-dish { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 0.8rem; border-radius: 0.75rem; font-size: 0.82rem; font-weight: 700; color: #0f172a; background: #f8fafc; border: 1.5px solid #cbd5e1; transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), border-color 140ms ease, background-color 140ms ease; }
+.sd-light button.sd-dish em { font-style: normal; font-weight: 700; color: #1a44c2; font-variant-numeric: tabular-nums; }
+.sd-light button.sd-dish:hover { transform: translateY(-1px); border-color: #93c5fd; background: #ffffff; }
 .sd-light button.sd-dish:active { transform: scale(0.96); }
-.sd-light button.sd-dish-on { border-color: #f59e0b; background: #ffe7bd; }
-.sd-step { font-size: 0.7rem; font-weight: 700; color: #a8968a; border-top: 3px solid rgba(255, 255, 255, 0.16); padding-top: 0.3rem; transition: color 250ms, border-color 250ms; }
-.sd-step-on { color: #ffd58a; border-color: #f59e0b; }
-.sd-stage-cta, .sd-stage-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.8rem 1.35rem; border-radius: 0.8rem; font-weight: 700; transition: transform 140ms ease; }
-.sd-light a.sd-stage-cta { background: #f59e0b; color: #241408; }
-.sd-light a.sd-stage-ghost { border: 1px solid rgba(255, 255, 255, 0.35); color: #fff8ef; }
-.sd-stage-cta:hover, .sd-stage-ghost:hover { transform: translateY(-2px); }
-.sd-stage-label { position: absolute; left: 0; top: 0; z-index: 1; white-space: nowrap; pointer-events: none; padding: 0.3rem 0.65rem; border-radius: 99px; background: #fff8ef; color: #2b1a12; font-size: 0.75rem; font-weight: 800; box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.7); }
+.sd-light button.sd-dish-on { border-color: #1a44c2; background: #eff6ff; box-shadow: 0 0 0 2px rgba(26, 68, 194, 0.14); }
+.sd-step { font-size: 0.72rem; font-weight: 700; color: #64748b; border-top: 3px solid #e2e8f0; padding-top: 0.35rem; transition: color 220ms ease, border-color 220ms ease; }
+.sd-step-on { color: #1a44c2; border-color: #2563eb; }
+.sd-step-paid { color: #065f46; border-color: #059669; }
+.sd-stage-cta, .sd-stage-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.82rem 1.4rem; border-radius: 0.8rem; font-weight: 700; font-size: 0.95rem; transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease, box-shadow 140ms ease; }
+.sd-light a.sd-stage-cta { background: #1a44c2; color: #ffffff; box-shadow: 0 12px 26px -10px rgba(26, 68, 194, 0.45); }
+.sd-light a.sd-stage-cta:hover { background: #163aa8; transform: translateY(-1px); }
+.sd-light a.sd-stage-ghost { background: rgba(255, 255, 255, 0.92); border: 1.5px solid #cbd5e1; color: #0f172a; }
+.sd-light a.sd-stage-ghost:hover { border-color: #94a3b8; background: #ffffff; transform: translateY(-1px); }
+.sd-stage-label { position: absolute; left: 0; top: 0; z-index: 1; white-space: nowrap; pointer-events: none; display: inline-flex; align-items: center; gap: 0.38rem; padding: 0.32rem 0.7rem 0.32rem 0.35rem; border-radius: 99px; background: rgba(255, 255, 255, 0.96); color: #0b1426; border: 1px solid #cbd5e1; font-size: 0.72rem; font-weight: 800; box-shadow: 0 12px 24px -10px rgba(11, 20, 38, 0.25); }
+.sd-stage-num { display: inline-flex; align-items: center; justify-content: center; width: 1.2rem; height: 1.2rem; border-radius: 99px; background: #0b1426; color: #ffffff; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.62rem; font-weight: 700; }
 
 @media (max-width: 899px) {
-  .sd-stage { min-height: 65rem; }
+  .sd-stage { min-height: 60rem; }
   .sd-light .sd-stage h1.sd-stage-title { font-size: 2.6rem; }
-  .sd-stage-shade { background: linear-gradient(180deg, rgba(18, 11, 8, 0.9) 0%, rgba(18, 11, 8, 0.6) 58%, rgba(18, 11, 8, 0) 70%); }
-  .sd-stage-content { align-items: flex-start; }
+  .sd-stage-shade { background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.85) 54%, rgba(238, 243, 250, 0) 70%); }
+  .sd-stage-content { align-items: flex-start; padding-top: 2rem; }
 }

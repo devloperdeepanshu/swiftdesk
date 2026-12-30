@@ -1,29 +1,34 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ChefHat, Coffee, Flame, QrCode, Utensils, Wallet } from 'lucide-react';
 import { createRestaurantScene } from './restaurantScene';
 
 const DISHES = [
-  { id: 'coffee', emoji: '☕', name: 'Cold Coffee', price: 180 },
-  { id: 'burger', emoji: '🍔', name: 'Veg Burger', price: 280 },
-  { id: 'pizza', emoji: '🍕', name: 'Pizza', price: 320 },
+  { id: 'coffee', icon: Coffee, name: 'Cold Coffee', price: 180 },
+  { id: 'burger', icon: Utensils, name: 'Veg Burger', price: 280 },
+  { id: 'pizza', icon: Flame, name: 'Pizza', price: 320 },
 ];
 
-// Each leg of the demo order: how long it lasts and what flies across the room.
 const LEGS = [
-  { ms: 1600, from: 'table', to: 'kitchen', kind: 'ticket' },
-  { ms: 2200, cooking: true },
-  { ms: 1600, from: 'kitchen', to: 'table', kind: 'plate' },
-  { ms: 800 },
-  { ms: 1500, from: 'table', to: 'cashier', kind: 'bill' },
+  { ms: 1550, from: 'table', to: 'kitchen', kind: 'ticket' },
+  { ms: 2100, cooking: true },
+  { ms: 1550, from: 'kitchen', to: 'table', kind: 'plate' },
+  { ms: 750 },
+  { ms: 1450, from: 'table', to: 'cashier', kind: 'bill' },
 ];
 const STEPS = ['Ordered', 'Cooking', 'Served', 'Paid'];
 const STEP_OF_LEG = [0, 1, 2, 2, 2];
 
+const STAGE_LABELS = [
+  ['table', '01', 'Table 4 · QR', QrCode],
+  ['kitchen', '02', 'Kitchen (KDS)', ChefHat],
+  ['cashier', '03', 'Cashier · Paid', Wallet],
+];
+
 function Hero3DRestaurant() {
   const canvasRef = useRef(null);
   const labels = useRef({});
-  const run = useRef(null); // { start } of the order in flight
+  const run = useRef(null);
   const wake = useRef(() => {});
   const [dish, setDish] = useState(DISHES[1]);
   const [step, setStep] = useState(-1);
@@ -75,7 +80,6 @@ function Hero3DRestaurant() {
           if (el) el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
         });
       }
-      // Keep drawing only while it can be seen; reduced motion draws on demand.
       if (visible && !document.hidden && (!reduced || run.current)) frame = requestAnimationFrame(tick);
     };
 
@@ -93,7 +97,6 @@ function Hero3DRestaurant() {
     window.addEventListener('resize', wake.current);
     document.addEventListener('visibilitychange', wake.current);
     wake.current();
-    // Play one order on arrival so the room is doing something straight away.
     const auto = reduced ? 0 : window.setTimeout(() => send(DISHES[1]), 900);
     const resize = wake.current;
 
@@ -109,11 +112,11 @@ function Hero3DRestaurant() {
   }, [send]);
 
   const status = [
-    `Table 4 ordered ${dish.name}`,
+    `Table 4 ordered ${dish.name} — ticket sent to Kitchen`,
     `Kitchen is cooking the ${dish.name}`,
-    `${dish.name} is on its way to Table 4`,
-    `Bill paid · ₹${dish.price}. Table done!`,
-  ][step] || 'Pick a dish and watch it travel';
+    `${dish.name} served to Table 4`,
+    `Bill paid · ₹${dish.price}. Table ready for next guest!`,
+  ][step] || 'Tap any dish to watch the order travel live';
 
   return (
     <section className="sd-stage" aria-labelledby="hero-title">
@@ -122,9 +125,11 @@ function Hero3DRestaurant() {
 
       {!noWebgl && (
         <div aria-hidden="true">
-          {[['table', '🪑', 'Table 4'], ['kitchen', '👨‍🍳', 'Kitchen'], ['cashier', '🧾', 'Cashier']].map(([key, emoji, text]) => (
+          {STAGE_LABELS.map(([key, num, text, Icon]) => (
             <span key={key} ref={(el) => { labels.current[key] = el; }} className="sd-stage-label">
-              <b>{emoji}</b> {text}
+              <span className="sd-stage-num">{num}</span>
+              <Icon className="w-3.5 h-3.5 text-[#1a44c2]" />
+              <span>{text}</span>
             </span>
           ))}
         </div>
@@ -132,32 +137,54 @@ function Hero3DRestaurant() {
 
       <div className="sd-stage-content">
         <div className="sd-stage-copy">
-          <p className="text-sm font-semibold text-[#f6c177]">For restaurants, cafés &amp; bakeries</p>
-          <h1 id="hero-title" className="sd-stage-title">One Platform.<br />Every Order.</h1>
-          <p className="mt-4 text-base sm:text-lg text-[#eaded3] max-w-[34ch] leading-relaxed">
-            Your guest scans, the kitchen cooks, the cashier collects. All live, on the screens you already have.
+          <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 border border-slate-200 text-xs font-bold text-[#1a44c2] shadow-sm">
+            <span className="w-2 h-2 rounded-full bg-emerald-600" aria-hidden="true" />
+            For restaurants, cafés &amp; bakeries
+          </span>
+
+          <h1 id="hero-title" className="sd-stage-title">
+            One Platform.<br /><span>Every Order.</span>
+          </h1>
+
+          <p className="mt-4 text-base sm:text-lg text-slate-700 max-w-[36ch] leading-relaxed">
+            Your guest scans, the kitchen cooks, the cashier collects. All synced live across every screen you already own.
           </p>
 
           <div className="sd-stage-demo">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#f6c177]">Try it: you are at Table 4</p>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#1a44c2]">
+              Try it · You are at Table 4
+            </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
-              {DISHES.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => send(d)}
-                  className={`sd-dish ${dish.id === d.id && step >= 0 ? 'sd-dish-on' : ''}`}
-                >
-                  <span aria-hidden="true">{d.emoji}</span> {d.name} <em>₹{d.price}</em>
-                </button>
-              ))}
+              {DISHES.map((d) => {
+                const Icon = d.icon;
+                const active = dish.id === d.id && step >= 0;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => send(d)}
+                    className={`sd-dish ${active ? 'sd-dish-on' : ''}`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{d.name}</span>
+                    <em>₹{d.price}</em>
+                  </button>
+                );
+              })}
             </div>
             <ol className="mt-3 grid grid-cols-4 gap-1.5">
               {STEPS.map((label, i) => (
-                <li key={label} className={`sd-step ${i <= step ? 'sd-step-on' : ''}`}>{label}</li>
+                <li
+                  key={label}
+                  className={`sd-step ${i <= step ? (i === 3 ? 'sd-step-paid' : 'sd-step-on') : ''}`}
+                >
+                  {label}
+                </li>
               ))}
             </ol>
-            <p className="mt-2 text-sm font-semibold text-[#fdf6ee]" role="status">{status}</p>
+            <p className="mt-2.5 text-sm font-semibold text-slate-900" role="status">
+              {status}
+            </p>
           </div>
 
           <div className="mt-5 flex flex-col sm:flex-row gap-3">
@@ -166,7 +193,9 @@ function Hero3DRestaurant() {
             </Link>
             <a href="#product" className="sd-stage-ghost">See the product</a>
           </div>
-          <p className="mt-3 text-xs text-[#bfae9f]">No card required · Setup in 5 minutes</p>
+          <p className="mt-3 text-xs font-medium text-slate-600">
+            No card required · Zero auto-debit · Setup in 5 minutes
+          </p>
         </div>
       </div>
     </section>
