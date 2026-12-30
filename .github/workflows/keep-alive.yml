@@ -1,0 +1,29 @@
+name: Keep Render Backend Warm
+
+on:
+  schedule:
+    # Ping every 10 minutes to prevent Render free-tier idle spin-down (15 min threshold)
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping SwiftDesk API health endpoint
+        run: |
+          URL="https://swiftdesk-server.onrender.com/api/health"
+          echo "Checking $URL ..."
+          for i in 1 2; do
+            CODE=$(curl -sS -o /tmp/health.json -w "%{http_code}" --max-time 60 "$URL" || echo "000")
+            echo "Attempt $i -> HTTP $CODE"
+            cat /tmp/health.json 2>/dev/null || true
+            echo ""
+            if [ "$CODE" -eq 200 ]; then
+              echo "Backend is awake and healthy."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::warning::Health check returned HTTP $CODE after 2 attempts."
