@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Building2, Mail, Lock, User, Phone, Eye, EyeOff, AlertTriangle } from 'lucide-react';
+import AuthShell from '../../components/auth/AuthShell';
+import { CREW } from '../../components/auth/CrewStage';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
 import EmailOtpCard from '../../components/common/EmailOtpCard';
 import { useAuth } from '../../context/AuthContext';
@@ -29,6 +31,8 @@ function savePendingOtp(step) {
     // ignore storage errors
   }
 }
+
+const ALL_CREW = CREW.map((c) => c.id);
 
 function RegisterPage() {
   usePageMeta({ title: 'Start your free trial — SwiftDesk', description: 'Create your SwiftDesk workspace for POS billing, QR ordering and kitchen display.', path: '/register' });
@@ -59,6 +63,14 @@ function RegisterPage() {
 
   const emailSuggestion = useMemo(() => getEmailSuggestion(form.email), [form.email]);
   const pwStrength = useMemo(() => getPasswordStrength(form.password), [form.password]);
+
+  // Each finished step brings one more crew member on board.
+  const hired = [
+    form.businessName.trim().length >= 2 && 'qr',
+    form.ownerName.trim().length >= 2 && 'chef',
+    isStrictEmail(form.email) && !emailSuggestion && 'bill',
+    form.password.length >= 8 && form.password === form.confirmPassword && 'coin',
+  ].filter(Boolean);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -161,7 +173,14 @@ function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sd-light sd-auth relative overflow-hidden">
+    <AuthShell
+      mode="register"
+      restaurantName={form.businessName}
+      hired={otpStep ? ALL_CREW : hired}
+      showPw={showPw}
+      error={Boolean(formError || otpError)}
+      success={otpVerified}
+    >
       <div className="w-full max-w-lg relative z-10">
         <div className="flex justify-center mb-6">
           <Link to="/">
@@ -297,6 +316,7 @@ function RegisterPage() {
                       minLength={8}
                       className="sd-input pl-10 pr-10"
                       placeholder="Min 8 characters"
+                      data-secret="true"
                       value={form.password}
                       onChange={(e) => setForm({ ...form, password: e.target.value })}
                     />
@@ -342,6 +362,7 @@ function RegisterPage() {
                           : ''
                       }`}
                       placeholder="Re-enter password"
+                      data-secret="true"
                       value={form.confirmPassword}
                       onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
                     />
@@ -382,7 +403,7 @@ function RegisterPage() {
           )}
         </div>
       </div>
-    </div>
+    </AuthShell>
   );
 }
 

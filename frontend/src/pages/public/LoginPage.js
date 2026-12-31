@@ -1,12 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import AuthShell from '../../components/auth/AuthShell';
+import { CREW } from '../../components/auth/CrewStage';
 import SwiftDeskLogo from '../../components/brand/SwiftDeskLogo';
 import EmailOtpCard from '../../components/common/EmailOtpCard';
 import { useAuth } from '../../context/AuthContext';
 import { usePageMeta } from '../../utils/seo';
 import { useToast } from '../../context/ToastContext';
 import { getEmailSuggestion } from '../../utils/emailValidation';
+
+const ALL_CREW = CREW.map((c) => c.id);
 
 function LoginPage() {
   usePageMeta({ title: 'Sign in — SwiftDesk', description: 'Sign in to your SwiftDesk restaurant workspace.', path: '/login' });
@@ -22,6 +26,7 @@ function LoginPage() {
   const [otpError, setOtpError] = useState('');
   const [otpVerified, setOtpVerified] = useState(false);
   const [resending, setResending] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const emailSuggestion = useMemo(() => getEmailSuggestion(email), [email]);
 
@@ -41,6 +46,7 @@ function LoginPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     setLoading(true);
+    setFailed(false);
     try {
       const data = await login(email, password);
       goAfterAuth(data);
@@ -52,6 +58,7 @@ function LoginPage() {
         toast.info(err.response.data.message || 'Please verify your email to continue.');
         return;
       }
+      setFailed(true);
       toast.error(err.response?.data?.message || 'Unable to sign in. Please check your credentials.');
     } finally {
       setLoading(false);
@@ -88,7 +95,7 @@ function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sd-light sd-auth relative overflow-hidden">
+    <AuthShell mode="login" hired={ALL_CREW} showPw={showPw} error={failed} success={otpVerified}>
       <div className="w-full max-w-md relative z-10">
         <div className="flex justify-center mb-7">
           <Link to="/">
@@ -129,7 +136,7 @@ function LoginPage() {
                   className={`sd-input pl-10 ${emailSuggestion ? '!border-amber-400' : ''}`}
                   placeholder="owner@yourrestaurant.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => { setEmail(e.target.value); setFailed(false); }}
                 />
               </div>
               {emailSuggestion && (
@@ -163,7 +170,8 @@ function LoginPage() {
                   className="sd-input pl-10 pr-10"
                   placeholder="Enter your password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  data-secret="true"
+                  onChange={(e) => { setPassword(e.target.value); setFailed(false); }}
                 />
                 <button
                   type="button"
@@ -199,7 +207,7 @@ function LoginPage() {
           </Link>
         </p>
       </div>
-    </div>
+    </AuthShell>
   );
 }
 
