@@ -231,7 +231,7 @@
 .sd-split { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); }
 .sd-split-form { display: flex; align-items: center; justify-content: center; padding: 1.5rem 1rem 2.5rem; }
 .sd-crew {
-  order: -1; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center;
+  display: none; order: -1; position: relative; overflow: hidden; flex-direction: column; align-items: center;
   padding: 2rem 1rem 0.9rem; color: #fff;
   background: radial-gradient(30rem 20rem at 50% 70%, rgba(56, 189, 248, 0.25), transparent 70%), linear-gradient(160deg, #0b1736, #14296b 60%, #1d4ed8);
 }
@@ -263,7 +263,7 @@
 @media (max-width: 1023px) { .sd-crew-row { max-width: 21rem; } }
 @media (min-width: 1024px) {
   .sd-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .sd-crew { order: 0; position: sticky; top: 0; height: 100vh; justify-content: center; padding: 3rem 2rem 2rem; }
+  .sd-crew { display: flex; order: 0; position: sticky; top: 0; height: 100vh; justify-content: center; padding: 3rem 2rem 2rem; }
   .sd-signboard strong { font-size: 1.6rem; }
 }
 @keyframes sd-hop { from { transform: translateY(30px) scale(0.6); } to { transform: none; } }
